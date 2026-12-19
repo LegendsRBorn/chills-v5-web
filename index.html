@@ -31,7 +31,7 @@
   --save: #f59e0b;
   --loop: #a855f7;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
 html, body {
   height: 100%;
   margin: 0;
@@ -369,11 +369,9 @@ let playing = false;
 let started = false;
 let busy = false;
 let stopRequested = false;
-let trackGen = 0; // Guards against stale loops overwriting a new track
+let trackGen = 0;
 let likedCurrent = false;
 let savedCurrent = false;
-let currentAudio = null;
-let currentUrl = null;
 let nextAudioSlot = null;
 let nextTrackPrefetch = null;
 
@@ -383,6 +381,16 @@ let djStutterActive = false;
 let djFxMode = "none";
 let djTempoScale = 1.0;
 let upcomingDjCue = "";
+
+const inFlightChunks = new Map();
+const decodedBufferCache = new Map();
+const MAX_DECODED_BUFFERS = 16;
+
+let waCtx = null;
+let waGain = null;
+let nextPlayTime = 0;
+let activeSource = null;
+let activeSourceEndTimer = null;
 
 const urlParams = new URLSearchParams(location.search);
 let pendingSharedSeed = urlParams.get("seed");
@@ -525,13 +533,34 @@ function updateUI() {
   $("shareBtn").disabled = !started || busy;
 }
 
-const inFlightChunks = new Map(); // key -> Promise<slot>
+function getAudioContext() {
+  if (!waCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    waCtx = new AudioCtx();
+    waGain = waCtx.createGain();
+    waGain.gain.value = 1;
+    waGain.connect(waCtx.destination);
+  }
+  if (waCtx.state === "suspended") {
+    waCtx.resume().catch(() => {});
+  }
+  return waCtx;
+}
+
+function cacheDecodedBuffer(key, buffer) {
+  if (decodedBufferCache.has(key)) decodedBufferCache.delete(key);
+  decodedBufferCache.set(key, buffer);
+  if (decodedBufferCache.size > MAX_DECODED_BUFFERS) {
+    const oldest = decodedBufferCache.keys().next().value;
+    decodedBufferCache.delete(oldest);
+  }
+}
 
 function buildChunkKey(seedId, idx) {
   return `${seedId}:${idx}:${djTempoScale.toFixed(2)}:${djFxMode}`;
 }
 
-async function fetchChunk(seedId, idx, { autoTrick = false } = {}) {
+async function fetchChunk(seedId, idx, { autoTrick = false, forceTrick = false } = {}) {
   const res = await fetch(`${API_BASE}/api/render-chunk`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -539,6 +568,7 @@ async function fetchChunk(seedId, idx, { autoTrick = false } = {}) {
       seedId,
       chunkIndex: idx,
       autoTrick,
+      forceTrick,
       deck: { tempoScale: djTempoScale },
       fx: { filter: 1, mode: djFxMode }
     })
@@ -546,14 +576,17 @@ async function fetchChunk(seedId, idx, { autoTrick = false } = {}) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
   const contentType = (res.headers.get("Content-Type") || "").toLowerCase();
-  const blob = await res.blob();
-  if (!blob || blob.size < 64) throw new Error("Empty audio chunk");
+  const arrayBuffer = await res.arrayBuffer();
+  if (!arrayBuffer || arrayBuffer.byteLength < 64) throw new Error("Empty audio chunk");
   if (contentType && !contentType.startsWith("audio/")) {
     throw new Error(`Bad Content-Type: ${contentType}`);
   }
 
+  const ctx = getAudioContext();
+  const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
+
   return {
-    url: URL.createObjectURL(blob),
+    buffer: audioBuffer,
     name: decodeURIComponent(res.headers.get("X-Track-Name") || seedId),
     mode: res.headers.get("X-Track-Mode") || "edm",
     bpm: Number(res.headers.get("X-Track-Bpm") || 128),
@@ -562,25 +595,22 @@ async function fetchChunk(seedId, idx, { autoTrick = false } = {}) {
   };
 }
 
-function makePrefetchedAudio(chunk) {
-  const audio = new Audio(chunk.url);
-  audio.preload = "auto";
-  audio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
-  return { ...chunk, audio };
-}
-
-function getOrPrefetchChunk(seedId, idx, { autoTrick = false } = {}) {
+function getOrPrefetchChunk(seedId, idx, { autoTrick = false, forceTrick = false } = {}) {
   const key = buildChunkKey(seedId, idx);
-  if (nextAudioSlot && nextAudioSlot.key === key) {
+  if (nextAudioSlot && nextAudioSlot.key === key && nextAudioSlot.buffer) {
     return Promise.resolve(nextAudioSlot);
+  }
+  if (decodedBufferCache.has(key)) {
+    return Promise.resolve({ key, buffer: decodedBufferCache.get(key), name: seedId, mode: selectedMode, bpm: 128, trick: "none", nextTrick: upcomingDjCue || "none" });
   }
   if (inFlightChunks.has(key)) {
     return inFlightChunks.get(key);
   }
 
-  const p = fetchChunk(seedId, idx, { autoTrick })
+  const p = fetchChunk(seedId, idx, { autoTrick, forceTrick })
     .then((chunk) => {
-      const slot = { key, ...makePrefetchedAudio(chunk) };
+      cacheDecodedBuffer(key, chunk.buffer);
+      const slot = { key, ...chunk };
       if (chunk.nextTrick && chunk.nextTrick !== "none") {
         upcomingDjCue = chunk.nextTrick;
         syncDjStrip();
@@ -595,77 +625,77 @@ function getOrPrefetchChunk(seedId, idx, { autoTrick = false } = {}) {
   return p;
 }
 
-async function ensureNextChunk(seedId, idx, opts = {}) {
-  const slot = await getOrPrefetchChunk(seedId, idx, opts);
-  nextAudioSlot = slot;
-  return slot;
-}
-
 function warmNextTrack(mode) {
   const seedId = makeSeedId(mode === "mix" ? resolveNextMode(null) : mode);
   const promise = fetchChunk(seedId, 0, { autoTrick: true })
-    .then((chunk) => ({ seedId, ...makePrefetchedAudio(chunk) }))
+    .then((chunk) => ({ seedId, ...chunk }))
     .catch(() => null);
   nextTrackPrefetch = { mode, promise };
 }
 
-function detachAndRevoke(audio, url) {
-  if (audio) {
-    try {
-      audio.onended = null;
-      audio.onerror = null;
-      audio.pause();
-      audio.removeAttribute("src"); // Do NOT call audio.load() during swap races
-    } catch {}
-  }
-  if (url) {
-    setTimeout(() => {
-      try { URL.revokeObjectURL(url); } catch {}
-    }, 250);
-  }
-}
-
-function playSlot(slot, gen) {
-  return new Promise((resolve, reject) => {
-    if (gen !== trackGen) {
-      detachAndRevoke(slot.audio, slot.url);
-      return resolve();
-    }
-    const prevAudio = currentAudio;
-    const prevUrl = currentUrl;
-    currentAudio = slot.audio;
-    currentUrl = slot.url;
-    currentAudio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
-
-    let settled = false;
-    const done = (err) => {
-      if (settled) return;
-      settled = true;
-      err ? reject(err) : resolve();
-    };
-
-    currentAudio.onended = () => done();
-    currentAudio.onerror = () => {
-      const code = currentAudio?.error?.code;
-      done(new Error(`Audio err ${code || "unknown"}`));
-    };
-    const p = currentAudio.play();
-    if (p && typeof p.catch === "function") {
-      p.catch((e) => done(new Error(e?.message || "Play blocked")));
-    }
-
-    if (prevAudio && prevAudio !== currentAudio) {
-      detachAndRevoke(prevAudio, prevUrl);
-    }
-  });
+function applyPlaybackRateToActiveSource() {
+  if (!activeSource || !waCtx) return;
+  const rate = djStutterActive ? 1.25 : djTempoScale;
+  try {
+    activeSource.playbackRate.setValueAtTime(rate, waCtx.currentTime);
+  } catch {}
 }
 
 function stopCurrentAudio() {
   stopRequested = true;
   playing = false;
-  detachAndRevoke(currentAudio, currentUrl);
-  currentAudio = null;
-  currentUrl = null;
+  clearTimeout(activeSourceEndTimer);
+  activeSourceEndTimer = null;
+  if (activeSource) {
+    try {
+      activeSource.onended = null;
+      activeSource.stop();
+      activeSource.disconnect();
+    } catch {}
+    activeSource = null;
+  }
+  nextPlayTime = 0;
+}
+
+function scheduleBuffer(slot, gen) {
+  return new Promise((resolve, reject) => {
+    if (gen !== trackGen) return resolve();
+
+    const ctx = getAudioContext();
+    const src = ctx.createBufferSource();
+    src.buffer = slot.buffer;
+
+    const rate = djStutterActive ? 1.25 : djTempoScale;
+    src.playbackRate.setValueAtTime(rate, ctx.currentTime);
+    src.connect(waGain);
+
+    const now = ctx.currentTime;
+    const startAt = nextPlayTime > now + 0.005 ? nextPlayTime : now + 0.02;
+    const durationSec = slot.buffer.duration / rate;
+    nextPlayTime = startAt + durationSec;
+
+    activeSource = src;
+    let settled = false;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(activeSourceEndTimer);
+      activeSourceEndTimer = null;
+      if (activeSource === src) activeSource = null;
+      err ? reject(err) : resolve();
+    };
+
+    src.onended = () => finish();
+    try {
+      src.start(startAt);
+    } catch (err) {
+      finish(err);
+      return;
+    }
+
+    const waitMs = Math.max(50, (startAt + durationSec - ctx.currentTime) * 1000 + 80);
+    activeSourceEndTimer = setTimeout(() => finish(), waitMs);
+  });
 }
 
 async function runChunkLoop(gen = trackGen) {
@@ -674,6 +704,7 @@ async function runChunkLoop(gen = trackGen) {
   playing = true;
   started = true;
   busy = false;
+  getAudioContext();
   updateUI();
 
   if (!nextTrackPrefetch || nextTrackPrefetch.mode !== selectedMode) {
@@ -684,53 +715,48 @@ async function runChunkLoop(gen = trackGen) {
 
   while (!stopRequested && playing && song && gen === trackGen) {
     try {
-      const key = buildChunkKey(song.seedId, chunkIndex);
-      const slot = (nextAudioSlot && nextAudioSlot.key === key)
-        ? nextAudioSlot
-        : await ensureNextChunk(song.seedId, chunkIndex);
+      const slot = await getOrPrefetchChunk(song.seedId, chunkIndex, {
+        autoTrick: chunkIndex === 0
+      });
       nextAudioSlot = null;
 
-      if (stopRequested || !playing || gen !== trackGen) {
-        detachAndRevoke(slot.audio, slot.url);
-        break;
-      }
+      if (stopRequested || !playing || gen !== trackGen) break;
 
-      song.label = slot.name;
-      song.mode = slot.mode;
-      song.bpm = slot.bpm;
+      song.label = slot.name || song.label;
+      song.mode = slot.mode || song.mode;
+      song.bpm = slot.bpm || song.bpm;
       if (slot.nextTrick && slot.nextTrick !== "none") upcomingDjCue = slot.nextTrick;
-      if (slot.trick && slot.trick !== "none") showDjStatus(`🎛️ ${formatTrick(slot.trick)}`, 1600);
+      if (chunkIndex === 0 && slot.trick && slot.trick !== "none") {
+        showDjStatus(`🎛️ ${formatTrick(slot.trick)}`, 1600);
+      }
       renderTrackCard();
 
       const nextIdx = loopChunk ? chunkIndex : chunkIndex + 1;
-      ensureNextChunk(song.seedId, nextIdx).catch(() => {});
+      getOrPrefetchChunk(song.seedId, nextIdx, { autoTrick: false }).catch(() => {});
 
-      await playSlot(slot, gen);
+      await scheduleBuffer(slot, gen);
       retriedChunk = -1;
       if (gen === trackGen) chunkIndex = nextIdx;
     } catch (err) {
       if (gen !== trackGen) break;
-      showDjStatus(err?.message || "Playback error", 2200);
-      await new Promise((r) => setTimeout(r, 450));
-      if (stopRequested || !playing || gen !== trackGen) break;
 
-      // Retry the same chunk once before advancing
       if (retriedChunk !== chunkIndex) {
         retriedChunk = chunkIndex;
         nextAudioSlot = null;
+        inFlightChunks.delete(buildChunkKey(song.seedId, chunkIndex));
+        await new Promise((r) => setTimeout(r, 200));
         continue;
       }
+
       retriedChunk = -1;
+      showDjStatus(err?.message || "Chunk failed", 2000);
 
       if (playlistQueue && playlistQueue.length) {
         advanceQueue();
         startTrack(true, "⏭️ SKIPPING");
         return;
       }
-
-      if (!loopChunk) {
-        chunkIndex += 1;
-      }
+      if (!loopChunk) chunkIndex += 1;
     }
   }
 
@@ -754,7 +780,7 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
   if (!seedId && manualSkip && nextTrackPrefetch && nextTrackPrefetch.mode === selectedMode) {
     const warmed = await nextTrackPrefetch.promise;
     if (myGen !== trackGen) return;
-    if (warmed && warmed.audio) {
+    if (warmed && warmed.buffer) {
       seedId = warmed.seedId;
       preloadedFirst = warmed;
     }
@@ -764,12 +790,9 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
 
   if (!preloadedFirst) {
     try {
-      const firstChunk = await fetchChunk(seedId, 0);
-      if (myGen !== trackGen) {
-        try { URL.revokeObjectURL(firstChunk.url); } catch {}
-        return;
-      }
-      preloadedFirst = { seedId, ...makePrefetchedAudio(firstChunk) };
+      const firstChunk = await fetchChunk(seedId, 0, { autoTrick: true });
+      if (myGen !== trackGen) return;
+      preloadedFirst = { seedId, ...firstChunk };
     } catch (err) {
       if (myGen !== trackGen) return;
       busy = false;
@@ -780,10 +803,9 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
   }
 
   stopCurrentAudio();
-  nextAudioSlot = {
-    key: buildChunkKey(seedId, 0),
-    ...preloadedFirst
-  };
+  const key0 = buildChunkKey(seedId, 0);
+  cacheDecodedBuffer(key0, preloadedFirst.buffer);
+  nextAudioSlot = { key: key0, ...preloadedFirst };
 
   song = {
     seedId,
@@ -857,14 +879,14 @@ $("djEchoBtn").onclick = () => {
 };
 $("djStutterBtn").onclick = () => {
   djStutterActive = !djStutterActive;
-  if (currentAudio) currentAudio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
+  applyPlaybackRateToActiveSource();
   showDjStatus(djStutterActive ? "⚡ STUTTER ON" : "⚡ STUTTER OFF", 1000);
 };
 $("djEqBtn").onclick = () => {
   djFxMode = "none";
   djTempoScale = 1.0;
   djStutterActive = false;
-  if (currentAudio) currentAudio.playbackRate = 1.0;
+  applyPlaybackRateToActiveSource();
   nextAudioSlot = null;
   showDjStatus("🎛️ EQ RESET", 1200);
 };
@@ -1030,7 +1052,7 @@ cv.addEventListener("pointerdown", () => {
   if (!playing || !started) return;
   holdTimer = setTimeout(() => {
     holdTriggered = true; djStutterActive = true;
-    if (currentAudio) currentAudio.playbackRate = 1.25;
+    applyPlaybackRateToActiveSource();
     showDjStatus("⚡ STUTTER ROLL", 0);
   }, 190);
 });
@@ -1038,7 +1060,7 @@ const endHold = () => {
   clearTimeout(holdTimer);
   if (holdTriggered || djStutterActive) {
     holdTriggered = false; djStutterActive = false;
-    if (currentAudio) currentAudio.playbackRate = djTempoScale;
+    applyPlaybackRateToActiveSource();
     djStatusText = ""; renderTrackCard();
   }
 };
