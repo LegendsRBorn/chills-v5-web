@@ -525,25 +525,33 @@ function updateUI() {
   $("shareBtn").disabled = !started || busy;
 }
 
+const inFlightChunks = new Map(); // key -> Promise<slot>
+
 function buildChunkKey(seedId, idx) {
   return `${seedId}:${idx}:${djTempoScale.toFixed(2)}:${djFxMode}`;
 }
 
-async function fetchChunk(seedId, idx) {
+async function fetchChunk(seedId, idx, { autoTrick = false } = {}) {
   const res = await fetch(`${API_BASE}/api/render-chunk`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       seedId,
       chunkIndex: idx,
-      autoTrick: idx === 0,
+      autoTrick,
       deck: { tempoScale: djTempoScale },
       fx: { filter: 1, mode: djFxMode }
     })
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+  const contentType = (res.headers.get("Content-Type") || "").toLowerCase();
   const blob = await res.blob();
   if (!blob || blob.size < 64) throw new Error("Empty audio chunk");
+  if (contentType && !contentType.startsWith("audio/")) {
+    throw new Error(`Bad Content-Type: ${contentType}`);
+  }
+
   return {
     url: URL.createObjectURL(blob),
     name: decodeURIComponent(res.headers.get("X-Track-Name") || seedId),
@@ -561,21 +569,41 @@ function makePrefetchedAudio(chunk) {
   return { ...chunk, audio };
 }
 
-async function ensureNextChunk(seedId, idx) {
+function getOrPrefetchChunk(seedId, idx, { autoTrick = false } = {}) {
   const key = buildChunkKey(seedId, idx);
-  if (nextAudioSlot && nextAudioSlot.key === key) return nextAudioSlot;
-  const chunk = await fetchChunk(seedId, idx);
-  nextAudioSlot = { key, ...makePrefetchedAudio(chunk) };
-  if (chunk.nextTrick && chunk.nextTrick !== "none") {
-    upcomingDjCue = chunk.nextTrick;
-    syncDjStrip();
+  if (nextAudioSlot && nextAudioSlot.key === key) {
+    return Promise.resolve(nextAudioSlot);
   }
-  return nextAudioSlot;
+  if (inFlightChunks.has(key)) {
+    return inFlightChunks.get(key);
+  }
+
+  const p = fetchChunk(seedId, idx, { autoTrick })
+    .then((chunk) => {
+      const slot = { key, ...makePrefetchedAudio(chunk) };
+      if (chunk.nextTrick && chunk.nextTrick !== "none") {
+        upcomingDjCue = chunk.nextTrick;
+        syncDjStrip();
+      }
+      return slot;
+    })
+    .finally(() => {
+      if (inFlightChunks.get(key) === p) inFlightChunks.delete(key);
+    });
+
+  inFlightChunks.set(key, p);
+  return p;
+}
+
+async function ensureNextChunk(seedId, idx, opts = {}) {
+  const slot = await getOrPrefetchChunk(seedId, idx, opts);
+  nextAudioSlot = slot;
+  return slot;
 }
 
 function warmNextTrack(mode) {
   const seedId = makeSeedId(mode === "mix" ? resolveNextMode(null) : mode);
-  const promise = fetchChunk(seedId, 0)
+  const promise = fetchChunk(seedId, 0, { autoTrick: true })
     .then((chunk) => ({ seedId, ...makePrefetchedAudio(chunk) }))
     .catch(() => null);
   nextTrackPrefetch = { mode, promise };
@@ -587,12 +615,13 @@ function detachAndRevoke(audio, url) {
       audio.onended = null;
       audio.onerror = null;
       audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
+      audio.removeAttribute("src"); // Do NOT call audio.load() during swap races
     } catch {}
   }
   if (url) {
-    try { URL.revokeObjectURL(url); } catch {}
+    setTimeout(() => {
+      try { URL.revokeObjectURL(url); } catch {}
+    }, 250);
   }
 }
 
@@ -607,10 +636,6 @@ function playSlot(slot, gen) {
     currentAudio = slot.audio;
     currentUrl = slot.url;
     currentAudio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
-
-    if (prevAudio && prevAudio !== currentAudio) {
-      detachAndRevoke(prevAudio, prevUrl);
-    }
 
     let settled = false;
     const done = (err) => {
@@ -627,6 +652,10 @@ function playSlot(slot, gen) {
     const p = currentAudio.play();
     if (p && typeof p.catch === "function") {
       p.catch((e) => done(new Error(e?.message || "Play blocked")));
+    }
+
+    if (prevAudio && prevAudio !== currentAudio) {
+      detachAndRevoke(prevAudio, prevUrl);
     }
   });
 }
