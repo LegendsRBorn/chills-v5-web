@@ -536,7 +536,7 @@ async function fetchChunk(seedId, idx) {
     body: JSON.stringify({
       seedId,
       chunkIndex: idx,
-      autoTrick: true,
+      autoTrick: idx === 0,
       deck: { tempoScale: djTempoScale },
       fx: { filter: 1, mode: djFxMode }
     })
