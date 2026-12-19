@@ -100,7 +100,7 @@ canvas { width: 100%; height: 28vh; display: block; cursor: pointer; }
 .social-pill.playlist { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
 .social-pill.dj-fx { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
 
-.controls { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 440px; }
+.controls { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 440px; }
 .transport-row { display: flex; align-items: center; justify-content: center; gap: 24px; }
 .btn-transport {
   width: 50px; height: 50px; border-radius: 50%; border: 1px solid var(--bdr);
@@ -119,6 +119,17 @@ canvas { width: 100%; height: 28vh; display: block; cursor: pointer; }
   display: flex; align-items: center; justify-content: center; gap: 10px;
   background: var(--card); border: 1px solid var(--bdr); border-radius: 999px; padding: 5px 14px;
 }
+.dj-strip {
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--bdr); border-radius: 999px; padding: 5px 10px;
+}
+.dj-chip {
+  border: 1px solid var(--bdr); background: transparent; color: var(--mut);
+  border-radius: 999px; padding: 5px 10px; font: 600 11px/1 system-ui, sans-serif; cursor: pointer;
+}
+.dj-chip.active { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.14); }
+.dj-cue { font-size: 11px; color: var(--mut); padding: 0 6px; white-space: nowrap; }
+
 .btn-action {
   width: 40px; height: 40px; border-radius: 50%; border: none; background: transparent;
   color: var(--mut); display: grid; place-items: center; cursor: pointer;
@@ -268,6 +279,13 @@ svg { width: 20px; height: 20px; fill: currentColor; }
     </button>
   </div>
 
+  <div class="dj-strip" id="djStrip">
+    <button class="dj-chip" id="djEchoBtn" type="button">Echo: Off</button>
+    <button class="dj-chip" id="djStutterBtn" type="button">Stutter</button>
+    <button class="dj-chip" id="djEqBtn" type="button">EQ Reset</button>
+    <span class="dj-cue" id="djCuePreview">Next cue: &mdash;</span>
+  </div>
+
   <div class="footer-links">
     <span id="hint">Swipe up to mix &middot; Hold wave to stutter</span>
     <span>&middot;</span>
@@ -323,8 +341,6 @@ svg { width: 20px; height: 20px; fill: currentColor; }
 const API_BASE = (window.CHILLS_API_BASE || "https://chills-audio-api.onrender.com").replace(/\/+$/, "");
 const $ = (id) => document.getElementById(id);
 
-const LIKED_KEY = "chills_liked_seeds";
-const SAVED_KEY = "chills_saved_tracks";
 const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 const GENRE_NAMES = {
@@ -353,17 +369,20 @@ let playing = false;
 let started = false;
 let busy = false;
 let stopRequested = false;
+let trackGen = 0; // Guards against stale loops overwriting a new track
 let likedCurrent = false;
 let savedCurrent = false;
 let currentAudio = null;
 let currentUrl = null;
-let nextAudioSlot = null;      // { key, url, name, mode, bpm, audio }
-let nextTrackPrefetch = null;  // { mode, promise }
+let nextAudioSlot = null;
+let nextTrackPrefetch = null;
+
 let djStatusText = "";
 let djStatusTimer = null;
 let djStutterActive = false;
 let djFxMode = "none";
 let djTempoScale = 1.0;
+let upcomingDjCue = "";
 
 const urlParams = new URLSearchParams(location.search);
 let pendingSharedSeed = urlParams.get("seed");
@@ -436,6 +455,16 @@ function showDjStatus(label, holdMs = 1500) {
     djStatusTimer = setTimeout(() => { djStatusText = ""; renderTrackCard(); }, holdMs);
   }
 }
+function formatTrick(t) {
+  if (!t || t === "none") return "—";
+  return t.replace(/_/g, " ").toUpperCase();
+}
+function syncDjStrip() {
+  $("djEchoBtn").textContent = djFxMode === "echo" ? "Echo: On" : "Echo: Off";
+  $("djEchoBtn").classList.toggle("active", djFxMode === "echo");
+  $("djStutterBtn").classList.toggle("active", djStutterActive);
+  $("djCuePreview").textContent = `Next cue: ${formatTrick(upcomingDjCue)}`;
+}
 function syncModeButtons() {
   $("activeGenreLabel").textContent = GENRE_NAMES[selectedMode] || "Auto-Mix";
   document.querySelectorAll("#genreGrid .genre-tile").forEach((t) => t.classList.toggle("active", t.dataset.mode === selectedMode));
@@ -447,6 +476,7 @@ if (pendingSharedSeed) {
 }
 
 function renderTrackCard() {
+  syncDjStrip();
   if (!song) return;
   const modeTag = song.mode === "lift" ? "HIP-HOP" : song.mode.toUpperCase();
   const mixTag = selectedMode === "mix" && !playlistQueue ? "MIX · " : "";
@@ -506,6 +536,7 @@ async function fetchChunk(seedId, idx) {
     body: JSON.stringify({
       seedId,
       chunkIndex: idx,
+      autoTrick: true,
       deck: { tempoScale: djTempoScale },
       fx: { filter: 1, mode: djFxMode }
     })
@@ -517,7 +548,9 @@ async function fetchChunk(seedId, idx) {
     url: URL.createObjectURL(blob),
     name: decodeURIComponent(res.headers.get("X-Track-Name") || seedId),
     mode: res.headers.get("X-Track-Mode") || "edm",
-    bpm: Number(res.headers.get("X-Track-Bpm") || 128)
+    bpm: Number(res.headers.get("X-Track-Bpm") || 128),
+    trick: (res.headers.get("X-DJ-Trick") || "none").toLowerCase(),
+    nextTrick: (res.headers.get("X-Next-Trick") || "none").toLowerCase()
   };
 }
 
@@ -533,6 +566,10 @@ async function ensureNextChunk(seedId, idx) {
   if (nextAudioSlot && nextAudioSlot.key === key) return nextAudioSlot;
   const chunk = await fetchChunk(seedId, idx);
   nextAudioSlot = { key, ...makePrefetchedAudio(chunk) };
+  if (chunk.nextTrick && chunk.nextTrick !== "none") {
+    upcomingDjCue = chunk.nextTrick;
+    syncDjStrip();
+  }
   return nextAudioSlot;
 }
 
@@ -544,18 +581,41 @@ function warmNextTrack(mode) {
   nextTrackPrefetch = { mode, promise };
 }
 
-function playSlot(slot) {
+function detachAndRevoke(audio, url) {
+  if (audio) {
+    try {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    } catch {}
+  }
+  if (url) {
+    try { URL.revokeObjectURL(url); } catch {}
+  }
+}
+
+function playSlot(slot, gen) {
   return new Promise((resolve, reject) => {
+    if (gen !== trackGen) {
+      detachAndRevoke(slot.audio, slot.url);
+      return resolve();
+    }
+    const prevAudio = currentAudio;
     const prevUrl = currentUrl;
-    currentUrl = slot.url;
     currentAudio = slot.audio;
+    currentUrl = slot.url;
     currentAudio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
+
+    if (prevAudio && prevAudio !== currentAudio) {
+      detachAndRevoke(prevAudio, prevUrl);
+    }
 
     let settled = false;
     const done = (err) => {
       if (settled) return;
       settled = true;
-      if (prevUrl && prevUrl !== slot.url) URL.revokeObjectURL(prevUrl);
       err ? reject(err) : resolve();
     };
 
@@ -574,14 +634,13 @@ function playSlot(slot) {
 function stopCurrentAudio() {
   stopRequested = true;
   playing = false;
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.src = "";
-    currentAudio = null;
-  }
+  detachAndRevoke(currentAudio, currentUrl);
+  currentAudio = null;
+  currentUrl = null;
 }
 
-async function runChunkLoop() {
+async function runChunkLoop(gen = trackGen) {
+  if (gen !== trackGen) return;
   stopRequested = false;
   playing = true;
   started = true;
@@ -592,7 +651,9 @@ async function runChunkLoop() {
     warmNextTrack(selectedMode);
   }
 
-  while (!stopRequested && playing && song) {
+  let retriedChunk = -1;
+
+  while (!stopRequested && playing && song && gen === trackGen) {
     try {
       const key = buildChunkKey(song.seedId, chunkIndex);
       const slot = (nextAudioSlot && nextAudioSlot.key === key)
@@ -600,25 +661,37 @@ async function runChunkLoop() {
         : await ensureNextChunk(song.seedId, chunkIndex);
       nextAudioSlot = null;
 
-      if (stopRequested || !playing) {
-        if (slot?.url) URL.revokeObjectURL(slot.url);
+      if (stopRequested || !playing || gen !== trackGen) {
+        detachAndRevoke(slot.audio, slot.url);
         break;
       }
 
       song.label = slot.name;
       song.mode = slot.mode;
       song.bpm = slot.bpm;
+      if (slot.nextTrick && slot.nextTrick !== "none") upcomingDjCue = slot.nextTrick;
+      if (slot.trick && slot.trick !== "none") showDjStatus(`🎛️ ${formatTrick(slot.trick)}`, 1600);
       renderTrackCard();
 
       const nextIdx = loopChunk ? chunkIndex : chunkIndex + 1;
       ensureNextChunk(song.seedId, nextIdx).catch(() => {});
 
-      await playSlot(slot);
-      chunkIndex = nextIdx;
+      await playSlot(slot, gen);
+      retriedChunk = -1;
+      if (gen === trackGen) chunkIndex = nextIdx;
     } catch (err) {
-      showDjStatus(err?.message || "Playback error", 2500);
-      await new Promise((r) => setTimeout(r, 600));
-      if (stopRequested || !playing) break;
+      if (gen !== trackGen) break;
+      showDjStatus(err?.message || "Playback error", 2200);
+      await new Promise((r) => setTimeout(r, 450));
+      if (stopRequested || !playing || gen !== trackGen) break;
+
+      // Retry the same chunk once before advancing
+      if (retriedChunk !== chunkIndex) {
+        retriedChunk = chunkIndex;
+        nextAudioSlot = null;
+        continue;
+      }
+      retriedChunk = -1;
 
       if (playlistQueue && playlistQueue.length) {
         advanceQueue();
@@ -632,14 +705,15 @@ async function runChunkLoop() {
     }
   }
 
-  playing = false;
-  updateUI();
-  renderTrackCard();
+  if (gen === trackGen) {
+    playing = false;
+    updateUI();
+    renderTrackCard();
+  }
 }
 
-
 async function startTrack(manualSkip = false, transitionLabel = "") {
-  if (busy) return;
+  const myGen = ++trackGen;
   busy = true;
   updateUI();
 
@@ -650,6 +724,7 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
 
   if (!seedId && manualSkip && nextTrackPrefetch && nextTrackPrefetch.mode === selectedMode) {
     const warmed = await nextTrackPrefetch.promise;
+    if (myGen !== trackGen) return;
     if (warmed && warmed.audio) {
       seedId = warmed.seedId;
       preloadedFirst = warmed;
@@ -661,8 +736,13 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
   if (!preloadedFirst) {
     try {
       const firstChunk = await fetchChunk(seedId, 0);
+      if (myGen !== trackGen) {
+        try { URL.revokeObjectURL(firstChunk.url); } catch {}
+        return;
+      }
       preloadedFirst = { seedId, ...makePrefetchedAudio(firstChunk) };
     } catch (err) {
+      if (myGen !== trackGen) return;
       busy = false;
       updateUI();
       showDjStatus(err.message || "Render failed", 3000);
@@ -683,6 +763,7 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
     bpm: preloadedFirst.bpm || 128,
     likeCount: getLikedSeeds().has(seedId) ? 1 : 0
   };
+  upcomingDjCue = preloadedFirst.nextTrick || "";
   likedCurrent = getLikedSeeds().has(seedId);
   savedCurrent = isTrackSaved(seedId);
   chunkIndex = 0;
@@ -691,7 +772,7 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
   if (transitionLabel) showDjStatus(transitionLabel, 1400);
   renderTrackCard();
   trackEvent("track_play", { seed_id: seedId, genre: song.mode });
-  await runChunkLoop();
+  await runChunkLoop(myGen);
 }
 
 function advanceQueue() {
@@ -708,10 +789,11 @@ function previousTrack() {
     pendingSharedSeed = playlistQueue[playlistIndex].seedId;
     startTrack(false, "💿 BACKSPIN");
   } else {
+    const myGen = ++trackGen;
     chunkIndex = Math.max(0, chunkIndex - 1);
     nextAudioSlot = null;
     stopCurrentAudio();
-    runChunkLoop();
+    runChunkLoop(myGen);
     showDjStatus("💿 PREV CHUNK", 1200);
   }
 }
@@ -720,11 +802,13 @@ $("go").onclick = async () => {
   if (busy) return;
   if (!started) { await startTrack(false); return; }
   if (playing) {
+    trackGen++;
     stopCurrentAudio();
     updateUI();
     renderTrackCard();
   } else {
-    await runChunkLoop();
+    const myGen = ++trackGen;
+    await runChunkLoop(myGen);
   }
 };
 $("prevBtn").onclick = previousTrack;
@@ -737,6 +821,25 @@ $("loopBtn").onclick = () => {
   loopChunk = !loopChunk;
   renderTrackCard();
 };
+$("djEchoBtn").onclick = () => {
+  djFxMode = djFxMode === "echo" ? "none" : "echo";
+  nextAudioSlot = null;
+  showDjStatus(djFxMode === "echo" ? "💫 ECHO ON" : "💫 ECHO OFF", 1200);
+};
+$("djStutterBtn").onclick = () => {
+  djStutterActive = !djStutterActive;
+  if (currentAudio) currentAudio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
+  showDjStatus(djStutterActive ? "⚡ STUTTER ON" : "⚡ STUTTER OFF", 1000);
+};
+$("djEqBtn").onclick = () => {
+  djFxMode = "none";
+  djTempoScale = 1.0;
+  djStutterActive = false;
+  if (currentAudio) currentAudio.playbackRate = 1.0;
+  nextAudioSlot = null;
+  showDjStatus("🎛️ EQ RESET", 1200);
+};
+
 $("likeBtn").onclick = async () => {
   if (!song || !currentUser) return;
   likedCurrent = !likedCurrent;
