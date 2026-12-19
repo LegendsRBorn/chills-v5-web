@@ -357,8 +357,8 @@ let likedCurrent = false;
 let savedCurrent = false;
 let currentAudio = null;
 let currentUrl = null;
-let prefetchPromise = null;
-let prefetchKey = "";
+let nextAudioSlot = null;      // { key, url, name, mode, bpm, audio }
+let nextTrackPrefetch = null;  // { mode, promise }
 let djStatusText = "";
 let djStatusTimer = null;
 let djStutterActive = false;
@@ -520,23 +520,47 @@ async function fetchChunk(seedId, idx) {
   };
 }
 
-function playBlob(url) {
+function makePrefetchedAudio(chunk) {
+  const audio = new Audio(chunk.url);
+  audio.preload = "auto";
+  audio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
+  return { ...chunk, audio };
+}
+
+async function ensureNextChunk(seedId, idx) {
+  const key = buildChunkKey(seedId, idx);
+  if (nextAudioSlot && nextAudioSlot.key === key) return nextAudioSlot;
+  const chunk = await fetchChunk(seedId, idx);
+  nextAudioSlot = { key, ...makePrefetchedAudio(chunk) };
+  return nextAudioSlot;
+}
+
+function warmNextTrack(mode) {
+  const seedId = makeSeedId(mode === "mix" ? resolveNextMode(null) : mode);
+  const promise = fetchChunk(seedId, 0)
+    .then((chunk) => ({ seedId, ...makePrefetchedAudio(chunk) }))
+    .catch(() => null);
+  nextTrackPrefetch = { mode, promise };
+}
+
+function playSlot(slot) {
   return new Promise((resolve, reject) => {
-    if (currentUrl && currentUrl !== url) URL.revokeObjectURL(currentUrl);
-    currentUrl = url;
-    const audio = new Audio(url);
-    audio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
-    currentAudio = audio;
-    audio.onended = resolve;
-    audio.onerror = () => reject(new Error("Playback error"));
-    audio.play().catch(reject);
+    const prevUrl = currentUrl;
+    currentUrl = slot.url;
+    currentAudio = slot.audio;
+    currentAudio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
+    currentAudio.onended = () => {
+      if (prevUrl && prevUrl !== slot.url) URL.revokeObjectURL(prevUrl);
+      resolve();
+    };
+    currentAudio.onerror = () => reject(new Error("Playback error"));
+    currentAudio.play().catch(reject);
   });
 }
 
 function stopCurrentAudio() {
   stopRequested = true;
   playing = false;
-  prefetchPromise = null;
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.src = "";
@@ -551,24 +575,32 @@ async function runChunkLoop() {
   busy = false;
   updateUI();
 
+  if (!nextTrackPrefetch || nextTrackPrefetch.mode !== selectedMode) {
+    warmNextTrack(selectedMode);
+  }
+
   try {
     while (!stopRequested && playing && song) {
       const key = buildChunkKey(song.seedId, chunkIndex);
-      let chunk = (prefetchPromise && prefetchKey === key) ? await prefetchPromise : null;
-      prefetchPromise = null;
-      if (!chunk) chunk = await fetchChunk(song.seedId, chunkIndex);
-      if (stopRequested || !playing) { URL.revokeObjectURL(chunk.url); break; }
+      const slot = (nextAudioSlot && nextAudioSlot.key === key)
+        ? nextAudioSlot
+        : await ensureNextChunk(song.seedId, chunkIndex);
+      nextAudioSlot = null;
 
-      song.label = chunk.name;
-      song.mode = chunk.mode;
-      song.bpm = chunk.bpm;
+      if (stopRequested || !playing) {
+        URL.revokeObjectURL(slot.url);
+        break;
+      }
+
+      song.label = slot.name;
+      song.mode = slot.mode;
+      song.bpm = slot.bpm;
       renderTrackCard();
 
       const nextIdx = loopChunk ? chunkIndex : chunkIndex + 1;
-      prefetchKey = buildChunkKey(song.seedId, nextIdx);
-      prefetchPromise = fetchChunk(song.seedId, nextIdx).catch(() => null);
+      ensureNextChunk(song.seedId, nextIdx).catch(() => {});
 
-      await playBlob(chunk.url);
+      await playSlot(slot);
       chunkIndex = nextIdx;
     }
   } catch (err) {
@@ -583,27 +615,55 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
   if (busy) return;
   busy = true;
   updateUI();
-  stopCurrentAudio();
 
   const seedIn = pendingSharedSeed;
   const engineMode = resolveNextMode(seedIn);
-  const seedId = seedIn || makeSeedId(engineMode);
+  let seedId = seedIn;
+  let preloadedFirst = null;
+
+  if (!seedId && manualSkip && nextTrackPrefetch && nextTrackPrefetch.mode === selectedMode) {
+    const warmed = await nextTrackPrefetch.promise;
+    if (warmed && warmed.audio) {
+      seedId = warmed.seedId;
+      preloadedFirst = warmed;
+    }
+  }
+  if (!seedId) seedId = makeSeedId(engineMode);
   pendingSharedSeed = null;
+
+  if (!preloadedFirst) {
+    try {
+      const firstChunk = await fetchChunk(seedId, 0);
+      preloadedFirst = { seedId, ...makePrefetchedAudio(firstChunk) };
+    } catch (err) {
+      busy = false;
+      updateUI();
+      showDjStatus(err.message || "Render failed", 3000);
+      return;
+    }
+  }
+
+  stopCurrentAudio();
+  nextAudioSlot = {
+    key: buildChunkKey(seedId, 0),
+    ...preloadedFirst
+  };
 
   song = {
     seedId,
-    mode: engineMode,
-    label: seedId,
-    bpm: 128,
+    mode: preloadedFirst.mode || engineMode,
+    label: preloadedFirst.name || seedId,
+    bpm: preloadedFirst.bpm || 128,
     likeCount: getLikedSeeds().has(seedId) ? 1 : 0
   };
   likedCurrent = getLikedSeeds().has(seedId);
   savedCurrent = isTrackSaved(seedId);
   chunkIndex = 0;
 
+  warmNextTrack(selectedMode);
   if (transitionLabel) showDjStatus(transitionLabel, 1400);
   renderTrackCard();
-  trackEvent("track_play", { seed_id: seedId, genre: engineMode });
+  trackEvent("track_play", { seed_id: seedId, genre: song.mode });
   await runChunkLoop();
 }
 
@@ -622,7 +682,7 @@ function previousTrack() {
     startTrack(false, "💿 BACKSPIN");
   } else {
     chunkIndex = Math.max(0, chunkIndex - 1);
-    prefetchPromise = null;
+    nextAudioSlot = null;
     stopCurrentAudio();
     runChunkLoop();
     showDjStatus("💿 PREV CHUNK", 1200);
@@ -786,7 +846,8 @@ function setMode(newMode) {
   playlistQueue = null; playlistShuffled = false; playlistIndex = 0;
   $("settingsDrawer").classList.remove("open");
   selectedMode = newMode; syncModeButtons();
-  if (started) startTrack(false, "💿 MODE SWITCH");
+  warmNextTrack(newMode);
+  if (started) startTrack(true, "💿 MODE SWITCH");
   else {
     $("trackLabel").textContent = newMode === "mix" ? "AUTO-MIX · ALL GENRES" : `${GENRE_NAMES[newMode].toUpperCase()} READY`;
   }
@@ -828,11 +889,11 @@ addEventListener("touchend", (e) => {
   if (!started || holdTriggered) return;
   const dx = touchX - e.changedTouches[0].clientX, dy = touchY - e.changedTouches[0].clientY;
   if (Math.abs(dy) >= Math.abs(dx)) {
-    if (dy > 48) { djFxMode = "none"; prefetchPromise = null; startTrack(true, "🎛️ EQ SWEEP"); }
+    if (dy > 48) { djFxMode = "none"; nextAudioSlot = null; startTrack(true, "🎛️ EQ SWEEP"); }
     else if (dy < -55) previousTrack();
   } else if (Math.abs(dx) > 55) {
     djFxMode = djFxMode === "echo" ? "none" : "echo";
-    prefetchPromise = null;
+    nextAudioSlot = null;
     showDjStatus(djFxMode === "echo" ? "💫 ECHO ON" : "💫 ECHO OFF", 1200);
   }
 });
