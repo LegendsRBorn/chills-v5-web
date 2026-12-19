@@ -510,8 +510,9 @@ async function fetchChunk(seedId, idx) {
       fx: { filter: 1, mode: djFxMode }
     })
   });
-  if (!res.ok) throw new Error(`Render failed (${res.status})`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const blob = await res.blob();
+  if (!blob || blob.size < 64) throw new Error("Empty audio chunk");
   return {
     url: URL.createObjectURL(blob),
     name: decodeURIComponent(res.headers.get("X-Track-Name") || seedId),
@@ -549,12 +550,24 @@ function playSlot(slot) {
     currentUrl = slot.url;
     currentAudio = slot.audio;
     currentAudio.playbackRate = djStutterActive ? 1.25 : djTempoScale;
-    currentAudio.onended = () => {
+
+    let settled = false;
+    const done = (err) => {
+      if (settled) return;
+      settled = true;
       if (prevUrl && prevUrl !== slot.url) URL.revokeObjectURL(prevUrl);
-      resolve();
+      err ? reject(err) : resolve();
     };
-    currentAudio.onerror = () => reject(new Error("Playback error"));
-    currentAudio.play().catch(reject);
+
+    currentAudio.onended = () => done();
+    currentAudio.onerror = () => {
+      const code = currentAudio?.error?.code;
+      done(new Error(`Audio err ${code || "unknown"}`));
+    };
+    const p = currentAudio.play();
+    if (p && typeof p.catch === "function") {
+      p.catch((e) => done(new Error(e?.message || "Play blocked")));
+    }
   });
 }
 
@@ -579,8 +592,8 @@ async function runChunkLoop() {
     warmNextTrack(selectedMode);
   }
 
-  try {
-    while (!stopRequested && playing && song) {
+  while (!stopRequested && playing && song) {
+    try {
       const key = buildChunkKey(song.seedId, chunkIndex);
       const slot = (nextAudioSlot && nextAudioSlot.key === key)
         ? nextAudioSlot
@@ -588,7 +601,7 @@ async function runChunkLoop() {
       nextAudioSlot = null;
 
       if (stopRequested || !playing) {
-        URL.revokeObjectURL(slot.url);
+        if (slot?.url) URL.revokeObjectURL(slot.url);
         break;
       }
 
@@ -602,14 +615,28 @@ async function runChunkLoop() {
 
       await playSlot(slot);
       chunkIndex = nextIdx;
+    } catch (err) {
+      showDjStatus(err?.message || "Playback error", 2500);
+      await new Promise((r) => setTimeout(r, 600));
+      if (stopRequested || !playing) break;
+
+      if (playlistQueue && playlistQueue.length) {
+        advanceQueue();
+        startTrack(true, "⏭️ SKIPPING");
+        return;
+      }
+
+      if (!loopChunk) {
+        chunkIndex += 1;
+      }
     }
-  } catch (err) {
-    showDjStatus(err.message || "Stream error", 3000);
-  } finally {
-    playing = false;
-    updateUI();
   }
+
+  playing = false;
+  updateUI();
+  renderTrackCard();
 }
+
 
 async function startTrack(manualSkip = false, transitionLabel = "") {
   if (busy) return;
