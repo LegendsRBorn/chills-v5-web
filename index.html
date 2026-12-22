@@ -341,13 +341,15 @@ svg { width: 20px; height: 20px; fill: currentColor; }
       <button class="genre-tile active" data-mode="mix"><strong>Auto-Mix</strong><span>Rotates EDM, Hip-Hop, Phonk, Afro, Synthwave &amp; Techno</span></button>
       <button class="genre-tile" data-mode="edm"><strong>EDM Festival</strong><span>Supersaw, Bigroom, Electro, Future Bass</span></button>
       <button class="genre-tile" data-mode="lift"><strong>Hip-Hop &amp; Trap</strong><span>808s, dark plucks, rolling hi-hats</span></button>
+      <button class="genre-tile" data-mode="oldschool"><strong>Old-School Hip-Hop</strong><span>Boom-bap drums, deep bass &amp; high synth leads</span></button>
       <button class="genre-tile" data-mode="phonk"><strong>Phonk</strong><span>Tuned cowbell melodies, dark 808s &amp; Phrygian grit</span></button>
       <button class="genre-tile" data-mode="afro"><strong>Afro &amp; Amapiano</strong><span>Syncopated congas, bongos, clave &amp; log-drum bounces</span></button>
       <button class="genre-tile" data-mode="synthwave"><strong>Synthwave</strong><span>80s analog bass, chorus brass, gated snares &amp; toms</span></button>
       <button class="genre-tile" data-mode="techno"><strong>Techno</strong><span>Driving 4/4 kick, offbeat rides &amp; hypnotic arps</span></button>
       <button class="genre-tile" data-mode="focus"><strong>Deep Focus</strong><span>Warm felt piano &amp; smooth grooves</span></button>
-      <button class="genre-tile" data-mode="rock"><strong>Rock</strong><span>Electric guitars, punchy room kicks &amp; snares</span></button>
+      <button class="genre-tile" data-mode="rock"><strong>Soft Rock</strong><span>Electric guitars, punchy room kicks &amp; snares</span></button>
       <button class="genre-tile" data-mode="metal"><strong>Metal</strong><span>High-gain riffs, fast double-kick &amp; crisp hats</span></button>
+      <button class="genre-tile" data-mode="hardrock"><strong>Hard Rock</strong><span>Heavy drums, power chords &amp; guitar solos</span></button>
       <button class="genre-tile" data-mode="country"><strong>Country</strong><span>Acoustic arpeggios, shakers &amp; open grooves</span></button>
       <button class="genre-tile" data-mode="jazz"><strong>Jazz</strong><span>Swung grooves, warm voicings &amp; brushed hats</span></button>
       <button class="genre-tile" data-mode="lofi"><strong>Lo-Fi</strong><span>Tape pads, rain beds &amp; dusty drums</span></button>
@@ -373,7 +375,9 @@ const GENRE_NAMES = {
   synthwave: "Synthwave",
   techno: "Techno",
   focus: "Deep Focus",
-  rock: "Rock",
+  rock: "Soft Rock",
+  hardrock: "Hard Rock",
+  oldschool: "Old-School Hip-Hop",
   metal: "Metal",
   country: "Country",
   jazz: "Jazz",
@@ -391,6 +395,8 @@ const SYNTH_BY_MODE = {
   techno: "melTechno",
   focus: "felt",
   rock: "rockLead",
+  hardrock: "rockLead",
+  oldschool: "brass",
   metal: "metalRiff",
   country: "countryPick",
   jazz: "jazzKeys",
