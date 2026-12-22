@@ -599,6 +599,8 @@ function cacheDecodedBuffer(key, buffer) {
   }
 }
 
+const trackTotals = new Map();
+const liveSources = new Set();
 function buildChunkKey(seedId, idx) {
   return `${seedId}:${idx}:${djTempoScale.toFixed(2)}:${djFxMode}`;
 }
@@ -625,6 +627,7 @@ async function fetchChunk(seedId, idx, { autoTrick = false, forceTrick = false }
     throw new Error(`Bad Content-Type: ${contentType}`);
   }
 
+  trackTotals.set(seedId, Number(res.headers.get("X-Total-Chunks")) || 0);
   const ctx = getAudioContext();
   const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
 
@@ -689,14 +692,11 @@ function stopCurrentAudio() {
   playing = false;
   clearTimeout(activeSourceEndTimer);
   activeSourceEndTimer = null;
-  if (activeSource) {
-    try {
-      activeSource.onended = null;
-      activeSource.stop();
-      activeSource.disconnect();
-    } catch {}
-    activeSource = null;
+  for (const s of liveSources) {
+    try { s.onended = null; s.stop(); s.disconnect(); } catch {}
   }
+  liveSources.clear();
+  activeSource = null;
   nextPlayTime = 0;
 }
 
@@ -718,17 +718,17 @@ function scheduleBuffer(slot, gen) {
     nextPlayTime = startAt + durationSec;
 
     activeSource = src;
+    liveSources.add(src);
     let settled = false;
     const finish = (err) => {
       if (settled) return;
       settled = true;
       clearTimeout(activeSourceEndTimer);
       activeSourceEndTimer = null;
-      if (activeSource === src) activeSource = null;
       err ? reject(err) : resolve();
     };
 
-    src.onended = () => finish();
+    src.onended = () => { liveSources.delete(src); finish(); };
     try {
       src.start(startAt);
     } catch (err) {
@@ -736,7 +736,7 @@ function scheduleBuffer(slot, gen) {
       return;
     }
 
-    const waitMs = Math.max(50, (startAt + durationSec - ctx.currentTime) * 1000 + 80);
+    const waitMs = Math.max(50, (startAt + durationSec - ctx.currentTime - 1.5) * 1000); // queue next chunk early: no gap
     activeSourceEndTimer = setTimeout(() => finish(), waitMs);
   });
 }
@@ -779,7 +779,15 @@ async function runChunkLoop(gen = trackGen) {
 
       await scheduleBuffer(slot, gen);
       retriedChunk = -1;
-      if (gen === trackGen) chunkIndex = nextIdx;
+      if (gen === trackGen) {
+        const total = trackTotals.get(song.seedId);
+        if (!loopChunk && total && chunkIndex >= total - 1) {
+          if (playlistQueue && playlistQueue.length) advanceQueue();
+          await startTrack(true, "⏭️ NEXT TRACK", true);
+          return;
+        }
+        chunkIndex = nextIdx;
+      }
     } catch (err) {
       if (gen !== trackGen) break;
 
@@ -810,7 +818,7 @@ async function runChunkLoop(gen = trackGen) {
   }
 }
 
-async function startTrack(manualSkip = false, transitionLabel = "") {
+async function startTrack(manualSkip = false, transitionLabel = "", natural = false) {
   const myGen = ++trackGen;
   busy = true;
   updateUI();
@@ -845,7 +853,7 @@ async function startTrack(manualSkip = false, transitionLabel = "") {
     }
   }
 
-  stopCurrentAudio();
+  if (!natural) stopCurrentAudio();
   const key0 = buildChunkKey(seedId, 0);
   cacheDecodedBuffer(key0, preloadedFirst.buffer);
   nextAudioSlot = { key: key0, ...preloadedFirst };
