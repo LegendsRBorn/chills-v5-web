@@ -71,7 +71,7 @@ body {
 @media (min-width: 640px) {
   .top { max-width: 720px; }
   .top-bar { max-width: 460px; }
-  .mode-tabs { overflow-x: visible; justify-content: center; }
+  .mode-tabs { overflow-x: auto; justify-content: flex-start; }
 }
 .saved-pill-btn {
   height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--bdr);
@@ -237,6 +237,14 @@ svg { width: 20px; height: 20px; fill: currentColor; }
     <button class="mode-tab" data-mode="synthwave" role="tab">Synthwave</button>
     <button class="mode-tab" data-mode="techno" role="tab">Techno</button>
     <button class="mode-tab" data-mode="focus" role="tab">Focus</button>
+    <button class="mode-tab" data-mode="rock" role="tab">Rock</button>
+    <button class="mode-tab" data-mode="metal" role="tab">Metal</button>
+    <button class="mode-tab" data-mode="country" role="tab">Country</button>
+    <button class="mode-tab" data-mode="jazz" role="tab">Jazz</button>
+    <button class="mode-tab" data-mode="lofi" role="tab">Lo-Fi</button>
+    <button class="mode-tab" data-mode="calm" role="tab">Calm</button>
+    <button class="mode-tab" data-mode="nature" role="tab">Nature</button>
+    <button class="mode-tab" data-mode="spiritual" role="tab">Spiritual</button>
   </div>
 </div>
 
@@ -333,6 +341,14 @@ svg { width: 20px; height: 20px; fill: currentColor; }
       <button class="genre-tile" data-mode="synthwave"><strong>Synthwave</strong><span>80s analog bass, chorus brass, gated snares &amp; toms</span></button>
       <button class="genre-tile" data-mode="techno"><strong>Techno</strong><span>Driving 4/4 kick, offbeat rides &amp; hypnotic arps</span></button>
       <button class="genre-tile" data-mode="focus"><strong>Deep Focus</strong><span>Warm felt piano &amp; smooth grooves</span></button>
+      <button class="genre-tile" data-mode="rock"><strong>Rock</strong><span>Electric guitars, punchy room kicks &amp; snares</span></button>
+      <button class="genre-tile" data-mode="metal"><strong>Metal</strong><span>High-gain riffs, fast double-kick &amp; crisp hats</span></button>
+      <button class="genre-tile" data-mode="country"><strong>Country</strong><span>Acoustic arpeggios, shakers &amp; open grooves</span></button>
+      <button class="genre-tile" data-mode="jazz"><strong>Jazz</strong><span>Swung grooves, warm voicings &amp; brushed hats</span></button>
+      <button class="genre-tile" data-mode="lofi"><strong>Lo-Fi</strong><span>Tape pads, rain beds &amp; dusty drums</span></button>
+      <button class="genre-tile" data-mode="calm"><strong>Calm</strong><span>Ambient pads, acoustic plucks &amp; gentle beds</span></button>
+      <button class="genre-tile" data-mode="nature"><strong>Nature</strong><span>Birds chirping, soft rain &amp; mountain pads</span></button>
+      <button class="genre-tile" data-mode="spiritual"><strong>Spiritual</strong><span>Vocal/drone pads, percussion &amp; arpeggios</span></button>
     </div>
   </div>
 </div>
@@ -344,12 +360,39 @@ const $ = (id) => document.getElementById(id);
 const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 const GENRE_NAMES = {
-  mix: "Auto-Mix", edm: "EDM Festival", lift: "Hip-Hop & Trap", phonk: "Phonk",
-  afro: "Afro & Amapiano", synthwave: "Synthwave", techno: "Techno", focus: "Deep Focus"
+  mix: "Auto-Mix",
+  edm: "EDM Festival",
+  lift: "Hip-Hop & Trap",
+  phonk: "Phonk",
+  afro: "Afro & Amapiano",
+  synthwave: "Synthwave",
+  techno: "Techno",
+  focus: "Deep Focus",
+  rock: "Rock",
+  metal: "Metal",
+  country: "Country",
+  jazz: "Jazz",
+  lofi: "Lo-Fi",
+  calm: "Calm",
+  nature: "Nature",
+  spiritual: "Spiritual"
 };
 const SYNTH_BY_MODE = {
-  edm: "anthem", lift: "brass", phonk: "phonkCow", afro: "afroLog",
-  synthwave: "retroWave", techno: "melTechno", focus: "felt"
+  edm: "anthem",
+  lift: "brass",
+  phonk: "phonkCow",
+  afro: "afroLog",
+  synthwave: "retroWave",
+  techno: "melTechno",
+  focus: "felt",
+  rock: "rockLead",
+  metal: "metalRiff",
+  country: "countryPick",
+  jazz: "jazzKeys",
+  lofi: "lofiTape",
+  calm: "calmPad",
+  nature: "natureBed",
+  spiritual: "spiritualDrone"
 };
 
 let currentUser = null;
@@ -1185,3 +1228,4 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
 </script>
 </body>
 </html>
+```[cite: 10]
