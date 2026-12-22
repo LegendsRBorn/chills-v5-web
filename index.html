@@ -960,7 +960,6 @@ $("likeBtn").onclick = async () => {
   song.likeCount = likedCurrent ? 1 : 0;
   const set = getLikedSeeds();
   if (likedCurrent) set.add(song.seedId); else set.delete(song.seedId);
-  if (likedCurrent) Taste.learn(song.mode, true, 2);
   saveLikedSeeds(set);
   renderTrackCard();
   if (window.fb) {
@@ -975,7 +974,6 @@ $("saveBtn").onclick = () => {
   const idx = list.findIndex((t) => t.seedId === song.seedId);
   if (idx >= 0) { list.splice(idx, 1); savedCurrent = false; }
   else {
-    Taste.learn(song.mode, true, 2);
     list.unshift({ seedId: song.seedId, mode: song.mode, label: song.label, bpm: song.bpm, collections: [], savedAt: Date.now() });
     savedCurrent = true;
   }
@@ -1179,11 +1177,10 @@ $("headerAuthBtn").onclick = async () => {
 $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
 </script>
 
-<script src="taste.js"></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import { getFirestore, doc, getDoc, setDoc, updateDoc, increment, collection, query, where, limit, getDocs } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+  import { getFirestore, doc, getDoc, setDoc, updateDoc, increment } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
   const app = initializeApp({
     apiKey: "AIzaSyCnO1zm3nnuKz5p8LAduMn_5jWK3Qg-J6I",
@@ -1212,14 +1209,6 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
       const mergedSaved = remote.saved && remote.saved.length ? remote.saved : localSaved;
       await setDoc(ref, { displayName: u.displayName || "", likedSeeds: mergedLikes, saved: mergedSaved, updatedAt: Date.now() }, { merge: true });
       return { likedSeeds: mergedLikes, saved: mergedSaved };
-    },
-    async recordPlay(seedId, genre) {
-      await setDoc(doc(db, "tracks", seedId), { genre, plays: increment(1) }, { merge: true });
-    },
-    async popular(genre) {
-      const snap = await getDocs(query(collection(db, "tracks"), where("genre", "==", genre), limit(100)));
-      const score = (d) => (d.plays || 0) + 3 * (d.likes || 0);
-      return snap.docs.sort((a, b) => score(b.data()) - score(a.data())).slice(0, 10).map((d) => d.id);
     },
     async toggleGlobalLike(seedId, isLiked, meta = {}) {
       const ref = doc(db, "tracks", seedId);
@@ -1257,5 +1246,6 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
     updateUI();
   });
 </script>
+<script type="module" src="social.js"></script>
 </body>
 </html>
