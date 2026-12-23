@@ -337,7 +337,13 @@ svg { width: 20px; height: 20px; fill: currentColor; }
       <div class="drawer-title">Genres &amp; Mix Mode</div>
       <button class="drawer-btn" id="closeSettingsBtn">Done</button>
     </div>
+    <div id="myMixPanel" hidden style="margin-bottom:12px;overflow-y:auto;max-height:45vh;flex-shrink:0">
+      <div id="myMixList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px"></div>
+      <label style="display:block;margin:12px 0;font-size:13px"><input type="checkbox" id="myMixLiked"> Play songs I’ve liked in these genres (needs sign-in)</label>
+      <button class="drawer-btn" id="myMixPlay">Play My Mix</button>
+    </div>
     <div class="genre-grid" id="genreGrid">
+      <button class="genre-tile" id="myMixTile"><strong>My Mix</strong><span>Pick your genres, played in random order</span></button>
       <button class="genre-tile active" data-mode="mix"><strong>Auto-Mix</strong><span>Rotates EDM, Hip-Hop, Phonk, Afro, Synthwave &amp; Techno</span></button>
       <button class="genre-tile" data-mode="edm"><strong>EDM Festival</strong><span>Supersaw, Bigroom, Electro, Future Bass</span></button>
       <button class="genre-tile" data-mode="lift"><strong>Hip-Hop &amp; Trap</strong><span>808s, dark plucks, rolling hi-hats</span></button>
@@ -369,6 +375,7 @@ const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 const GENRE_NAMES = {
   mix: "Auto-Mix",
+  mymix: "My Mix",
   edm: "EDM Festival",
   lift: "Hip-Hop & Trap",
   phonk: "Phonk",
@@ -499,6 +506,24 @@ function makeSeedId(mode) {
   const synth = (SYNTH_BY_MODE[mode] || "anthem").toUpperCase();
   return `${mode.toUpperCase()}-${raw}-${synth}`;
 }
+const MYMIX_KEY = "chills_my_mix";
+let myMix = { genres: [], liked: false };
+try { myMix = { ...myMix, ...JSON.parse(localStorage.getItem(MYMIX_KEY) || "{}") }; } catch {}
+let mixId = null;
+const postJson = (path, body) => fetch(API_BASE + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+async function createMix() {
+  const res = await postJson("/api/mymix", { genres: myMix.genres, liked: myMix.liked ? [...getLikedSeeds()] : [] });
+  if (!res.ok) throw new Error("Couldn’t start My Mix");
+  mixId = (await res.json()).mixId;
+}
+async function nextSeed() {
+  if (selectedMode !== "mymix") return makeSeedId(resolveNextMode(null));
+  if (!mixId) await createMix();
+  let res = await postJson(`/api/mymix/${mixId}/next`);
+  if (res.status === 404) { await createMix(); res = await postJson(`/api/mymix/${mixId}/next`); } // server restarted
+  if (!res.ok) throw new Error("Couldn’t get the next track");
+  return (await res.json()).seedId;
+}
 function resolveNextMode(seedStr) {
   if (seedStr) {
     const prefix = seedStr.split("-")[0].toLowerCase();
@@ -530,6 +555,7 @@ function syncDjStrip() {
 }
 function syncModeButtons() {
   $("activeGenreLabel").textContent = GENRE_NAMES[selectedMode] || "Auto-Mix";
+  $("myMixTile").classList.toggle("active", selectedMode === "mymix");
   document.querySelectorAll("#genreGrid .genre-tile").forEach((t) => t.classList.toggle("active", t.dataset.mode === selectedMode));
   document.querySelectorAll("#modeTabs .mode-tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === selectedMode));
 }
@@ -542,7 +568,7 @@ function renderTrackCard() {
   syncDjStrip();
   if (!song) return;
   const modeTag = song.mode === "lift" ? "HIP-HOP" : song.mode.toUpperCase();
-  const mixTag = selectedMode === "mix" && !playlistQueue ? "MIX · " : "";
+  const mixTag = !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
   $("trackLabel").textContent = song.label;
   $("trackSub").textContent = `${mixTag}${modeTag} · ${song.bpm} BPM · Chunk ${chunkIndex}`;
   $("likeBtn").classList.toggle("liked", likedCurrent);
@@ -659,7 +685,7 @@ function getOrPrefetchChunk(seedId, idx, { autoTrick = false, forceTrick = false
     return Promise.resolve(nextAudioSlot);
   }
   if (decodedBufferCache.has(key)) {
-    return Promise.resolve({ key, buffer: decodedBufferCache.get(key), name: seedId, mode: selectedMode, bpm: 128, trick: "none", nextTrick: upcomingDjCue || "none" });
+    return Promise.resolve({ key, buffer: decodedBufferCache.get(key), name: seedId, mode: null, bpm: null, trick: "none", nextTrick: upcomingDjCue || "none" });
   }
   if (inFlightChunks.has(key)) {
     return inFlightChunks.get(key);
@@ -684,9 +710,8 @@ function getOrPrefetchChunk(seedId, idx, { autoTrick = false, forceTrick = false
 }
 
 function warmNextTrack(mode) {
-  const seedId = makeSeedId(mode === "mix" ? resolveNextMode(null) : mode);
-  const promise = fetchChunk(seedId, 0, { autoTrick: true })
-    .then((chunk) => ({ seedId, ...chunk }))
+  const promise = nextSeed()
+    .then(async (seedId) => ({ seedId, ...(await fetchChunk(seedId, 0, { autoTrick: true })) }))
     .catch(() => null);
   nextTrackPrefetch = { mode, promise };
 }
@@ -836,7 +861,6 @@ async function startTrack(manualSkip = false, transitionLabel = "", natural = fa
   updateUI();
 
   const seedIn = pendingSharedSeed;
-  const engineMode = resolveNextMode(seedIn);
   let seedId = seedIn;
   let preloadedFirst = null;
 
@@ -848,7 +872,15 @@ async function startTrack(manualSkip = false, transitionLabel = "", natural = fa
       preloadedFirst = warmed;
     }
   }
-  if (!seedId) seedId = makeSeedId(engineMode);
+  if (!seedId) {
+    try { seedId = await nextSeed(); }
+    catch (err) {
+      if (myGen !== trackGen) return;
+      busy = false; updateUI(); showDjStatus(err.message, 3000);
+      return;
+    }
+    if (myGen !== trackGen) return;
+  }
   pendingSharedSeed = null;
 
   if (!preloadedFirst) {
@@ -872,7 +904,7 @@ async function startTrack(manualSkip = false, transitionLabel = "", natural = fa
 
   song = {
     seedId,
-    mode: preloadedFirst.mode || engineMode,
+    mode: preloadedFirst.mode || seedId.split("-")[0].toLowerCase(),
     label: preloadedFirst.name || seedId,
     bpm: preloadedFirst.bpm || 128,
     likeCount: getLikedSeeds().has(seedId) ? 1 : 0
@@ -1096,6 +1128,20 @@ function setMode(newMode) {
     $("trackLabel").textContent = newMode === "mix" ? "AUTO-MIX · ALL GENRES" : `${GENRE_NAMES[newMode].toUpperCase()} READY`;
   }
 }
+$("myMixList").innerHTML = Object.entries(GENRE_NAMES)
+  .filter(([id]) => id !== "mix" && id !== "mymix")
+  .map(([id, label]) => `<label><input type="checkbox" value="${id}" ${myMix.genres.includes(id) ? "checked" : ""}> ${escHtml(label)}</label>`).join("");
+$("myMixLiked").checked = myMix.liked;
+$("myMixTile").onclick = () => { $("myMixPanel").hidden = !$("myMixPanel").hidden; };
+$("myMixPlay").onclick = () => {
+  const genres = [...document.querySelectorAll("#myMixList input:checked")].map((i) => i.value);
+  if (!genres.length) { alert("Pick at least one genre."); return; }
+  myMix = { genres, liked: $("myMixLiked").checked };
+  try { localStorage.setItem(MYMIX_KEY, JSON.stringify(myMix)); } catch {}
+  mixId = null;
+  $("myMixPanel").hidden = true;
+  setMode("mymix");
+};
 $("openSettingsBtn").onclick = () => { syncModeButtons(); $("settingsDrawer").classList.add("open"); };
 $("closeSettingsBtn").onclick = () => $("settingsDrawer").classList.remove("open");
 $("genreGrid").onclick = (e) => { const t = e.target.closest("[data-mode]"); if (t) setMode(t.dataset.mode); };
