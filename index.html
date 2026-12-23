@@ -344,6 +344,7 @@ svg { width: 20px; height: 20px; fill: currentColor; }
     </div>
     <div class="genre-grid" id="genreGrid">
       <button class="genre-tile" id="myMixTile"><strong>My Mix</strong><span>Pick your genres, played in random order</span></button>
+      <button class="genre-tile" data-mode="voicebeta"><strong>Voice Beta</strong><span>Sung hooks over lo-fi, synthwave, EDM &amp; hip-hop</span></button>
       <button class="genre-tile active" data-mode="mix"><strong>Auto-Mix</strong><span>Rotates EDM, Hip-Hop, Phonk, Afro, Synthwave &amp; Techno</span></button>
       <button class="genre-tile" data-mode="edm"><strong>EDM Festival</strong><span>Supersaw, Bigroom, Electro, Future Bass</span></button>
       <button class="genre-tile" data-mode="lift"><strong>Hip-Hop &amp; Trap</strong><span>808s, dark plucks, rolling hi-hats</span></button>
@@ -376,6 +377,7 @@ const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 const GENRE_NAMES = {
   mix: "Auto-Mix",
   mymix: "My Mix",
+  voicebeta: "Voice Beta",
   edm: "EDM Festival",
   lift: "Hip-Hop & Trap",
   phonk: "Phonk",
@@ -395,6 +397,7 @@ const GENRE_NAMES = {
   spiritual: "Spiritual"
 };
 const SYNTH_BY_MODE = {
+  voicebeta: "voice",
   edm: "anthem",
   lift: "brass",
   phonk: "phonkCow",
@@ -1129,7 +1132,7 @@ function setMode(newMode) {
   }
 }
 $("myMixList").innerHTML = Object.entries(GENRE_NAMES)
-  .filter(([id]) => id !== "mix" && id !== "mymix")
+  .filter(([id]) => id !== "mix" && id !== "mymix" && id !== "voicebeta")
   .map(([id, label]) => `<label><input type="checkbox" value="${id}" ${myMix.genres.includes(id) ? "checked" : ""}> ${escHtml(label)}</label>`).join("");
 $("myMixLiked").checked = myMix.liked;
 $("myMixTile").onclick = () => { $("myMixPanel").hidden = !$("myMixPanel").hidden; };
