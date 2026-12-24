@@ -1299,6 +1299,11 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   friends.type = "module";
   friends.src = `${API_BASE}/friends.js`;
   document.body.append(friends);
+
+  const tracker = document.createElement("script");
+  tracker.type = "module";
+  tracker.src = `${API_BASE}/tracker.js`;
+  document.body.append(tracker);
 </script>
 </body>
 </html>
