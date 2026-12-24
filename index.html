@@ -340,10 +340,11 @@ svg { width: 20px; height: 20px; fill: currentColor; }
     <div id="myMixPanel" hidden style="margin-bottom:12px;overflow-y:auto;max-height:45vh;flex-shrink:0">
       <div id="myMixList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px"></div>
       <label style="display:block;margin:12px 0;font-size:13px"><input type="checkbox" id="myMixLiked"> Play songs I’ve liked in these genres (needs sign-in)</label>
-      <button class="drawer-btn" id="myMixPlay">Play My Mix</button>
+      <button class="drawer-btn" id="myMixPlay">Play Custom Mix</button>
     </div>
     <div class="genre-grid" id="genreGrid">
-      <button class="genre-tile" id="myMixTile"><strong>My Mix</strong><span>Pick your genres, played in random order</span></button>
+      <button class="genre-tile" data-mode="foryou"><strong>My Mix</strong><span>Picked from what you listen to (sign in)</span></button>
+      <button class="genre-tile" id="myMixTile"><strong>Custom Mix</strong><span>Pick your genres, played in random order</span></button>
       <button class="genre-tile" data-mode="voicebeta"><strong>Voice Beta</strong><span>Sung hooks over lo-fi, synthwave, EDM &amp; hip-hop</span></button>
       <button class="genre-tile active" data-mode="mix"><strong>Auto-Mix</strong><span>Rotates EDM, Hip-Hop, Phonk, Afro, Synthwave &amp; Techno</span></button>
       <button class="genre-tile" data-mode="edm"><strong>EDM Festival</strong><span>Supersaw, Bigroom, Electro, Future Bass</span></button>
@@ -376,7 +377,8 @@ const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 const GENRE_NAMES = {
   mix: "Auto-Mix",
-  mymix: "My Mix",
+  mymix: "Custom Mix",
+  foryou: "My Mix",
   voicebeta: "Voice Beta",
   edm: "EDM Festival",
   lift: "Hip-Hop & Trap",
@@ -516,10 +518,20 @@ let mixId = null;
 const postJson = (path, body) => fetch(API_BASE + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 async function createMix() {
   const res = await postJson("/api/mymix", { genres: myMix.genres, liked: myMix.liked ? [...getLikedSeeds()] : [] });
-  if (!res.ok) throw new Error("Couldn’t start My Mix");
+  if (!res.ok) throw new Error("Couldn’t start Custom Mix");
   mixId = (await res.json()).mixId;
 }
 async function nextSeed() {
+  if (selectedMode === "foryou") {
+    const token = await window.getIdToken?.();
+    if (!token) throw new Error("Sign in to use My Mix");
+    const res = await fetch(API_BASE + "/api/taste/next", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ last: song?.mode || "" })
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t load your mix");
+    return (await res.json()).seedId;
+  }
   if (selectedMode !== "mymix") return makeSeedId(resolveNextMode(null));
   if (!mixId) await createMix();
   let res = await postJson(`/api/mymix/${mixId}/next`);
@@ -571,7 +583,7 @@ function renderTrackCard() {
   syncDjStrip();
   if (!song) return;
   const modeTag = song.mode === "lift" ? "HIP-HOP" : song.mode.toUpperCase();
-  const mixTag = !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
+  const mixTag = !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "foryou" ? "MY MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
   $("trackLabel").textContent = song.label;
   $("trackSub").textContent = `${mixTag}${modeTag} · ${song.bpm} BPM · Chunk ${chunkIndex}`;
   $("likeBtn").classList.toggle("liked", likedCurrent);
@@ -1132,7 +1144,7 @@ function setMode(newMode) {
   }
 }
 $("myMixList").innerHTML = Object.entries(GENRE_NAMES)
-  .filter(([id]) => id !== "mix" && id !== "mymix" && id !== "voicebeta")
+  .filter(([id]) => id !== "mix" && id !== "mymix" && id !== "voicebeta" && id !== "foryou")
   .map(([id, label]) => `<label><input type="checkbox" value="${id}" ${myMix.genres.includes(id) ? "checked" : ""}> ${escHtml(label)}</label>`).join("");
 $("myMixLiked").checked = myMix.liked;
 $("myMixTile").onclick = () => { $("myMixPanel").hidden = !$("myMixPanel").hidden; };
