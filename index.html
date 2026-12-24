@@ -205,6 +205,34 @@ svg { width: 20px; height: 20px; fill: currentColor; }
 #openSettingsBtn svg { display: none; }
 #openSettingsBtn::before { content: "\2630"; margin-right: 8px; }
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* colourful theme: --a and --b follow the genre that is playing */
+@property --a { syntax: "<color>"; inherits: true; initial-value: #ff4ecd; }
+@property --b { syntax: "<color>"; inherits: true; initial-value: #00d4ff; }
+:root { --bg: #0b0618; --fg: #fff; --mut: #cfc8e6; --card: #1b1233; --bdr: #ffffff24; --acc: #ff2d95; transition: --a .9s, --b .9s; }
+body, button, input, select, textarea { font-family: Outfit, system-ui, sans-serif !important; }
+body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a) 75%, transparent), transparent 52%),
+  radial-gradient(circle at 90% 92%, color-mix(in srgb, var(--b) 70%, transparent), transparent 55%), #0b0618; }
+.mode-tab, .btn-signout, .saved-pill-btn, .btn-transport, .dj-chip, .dj-strip, .action-strip, .drawer-btn, .col-tab {
+  background: #ffffff1c !important; border-color: transparent !important; color: #fff !important; backdrop-filter: blur(10px); }
+.mode-tab.active, .col-tab.active, .drawer-btn.primary, .dj-chip.active { background: #fff !important; color: #14082b !important; }
+.btn-play { background: #fff; color: #14082b; border: 0; box-shadow: 0 8px 40px color-mix(in srgb, var(--a) 60%, transparent); transition: transform .15s; }
+.btn-play:hover { background: #fff; transform: scale(1.06); }
+.track-label { font-size: clamp(1.5rem, 6vw, 2.2rem) !important; font-weight: 800 !important; }
+.social-pill { background: #ffffff26 !important; border-color: transparent !important; color: #fff !important; }
+.drawer { background: radial-gradient(circle at 0 0, color-mix(in srgb, var(--a) 35%, transparent), transparent 60%), #150d2b; border: 0; }
+.genre-tile { border: 0 !important; color: #fff; background: linear-gradient(135deg, #ff2d9566, #7b2cff55) !important; transition: transform .15s; }
+.genre-tile:nth-child(3n+2) { background: linear-gradient(135deg, #00b3ff66, #00f5a044) !important; }
+.genre-tile:nth-child(3n) { background: linear-gradient(135deg, #ffb00066, #ff3d3d55) !important; }
+.genre-tile:hover { transform: translateY(-2px); }
+.genre-tile.active { outline: 2px solid #fff; }
+.genre-tile span { color: #eee9ff !important; }
+/* signed out: a Sign up button instead of the blank avatar */
+.auth-avatar-btn:not(.signed-in) { width: auto !important; height: 40px; padding: 0 18px !important; border: 0; border-radius: 999px !important; background: #fff; color: #14082b; font-weight: 800; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.auth-avatar-btn:not(.signed-in) > * { display: none !important; }
+.auth-avatar-btn:not(.signed-in)::after { content: "Sign up"; }
+</style>
 </head>
 <body>
 
@@ -221,7 +249,7 @@ svg { width: 20px; height: 20px; fill: currentColor; }
         <span id="savedCountBadge">Saved (0)</span>
       </button>
 
-      <button id="headerAuthBtn" class="auth-avatar-btn" title="Sign in with Google" aria-label="Sign in">
+      <button id="headerAuthBtn" class="auth-avatar-btn" title="Sign up with Google" aria-label="Sign up with Google">
         <svg id="authDefaultIcon" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <circle cx="50" cy="50" r="50" fill="#24242e"/>
           <circle cx="50" cy="38" r="17" fill="#868694"/>
@@ -1208,18 +1236,41 @@ addEventListener("keydown", (e) => {
   if (e.code === "ArrowDown") { e.preventDefault(); $("prevBtn").click(); }
 });
 
+const GENRE_COLORS = {
+  edm: ["#ff2d95", "#7b2cff"], lift: ["#ffb000", "#ff3d3d"], oldschool: ["#ffd23f", "#ee6c4d"], phonk: ["#b517ff", "#ff0054"],
+  afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], focus: ["#4facfe", "#43e97b"],
+  rock: ["#ff512f", "#dd2476"], hardrock: ["#f83600", "#f9d423"], metal: ["#8e9eab", "#ff1744"], country: ["#f7971e", "#ffd200"],
+  jazz: ["#f6a365", "#a18cd1"], lofi: ["#a18cd1", "#fbc2eb"], calm: ["#43cea2", "#4aa8ff"], nature: ["#56ab2f", "#a8e063"],
+  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"]
+};
+let analyser = null, bins = null, shownMode = "";
 (function draw() {
   requestAnimationFrame(draw);
+  const [a, b] = GENRE_COLORS[song?.mode] || ["#ff4ecd", "#00d4ff"];
+  if (song?.mode !== shownMode) {
+    shownMode = song?.mode;
+    document.documentElement.style.setProperty("--a", a);
+    document.documentElement.style.setProperty("--b", b);
+  }
+  // listen in on the real audio so the lines move with the music
+  if (!analyser && typeof waCtx !== "undefined" && waCtx && typeof waGain !== "undefined" && waGain) {
+    analyser = waCtx.createAnalyser(); analyser.fftSize = 256;
+    bins = new Uint8Array(analyser.frequencyBinCount);
+    waGain.connect(analyser);
+  }
+  if (analyser) analyser.getByteFrequencyData(bins);
   g2.clearRect(0, 0, W, H);
-  const cx = W / 2, cy = H / 2, step = 5, n = Math.ceil(W / step) + 1;
-  phase += playing ? (djStutterActive ? 0.25 : 0.09) : 0.015;
-  for (let i = 0; i < n; i++) {
-    const x = i * step;
-    const dist = Math.exp(-Math.pow((x - cx) / (W * 0.18), 2));
-    const amp = playing ? (0.18 + 0.82 * Math.abs(Math.sin(i * 0.22 + phase))) : 0.08;
-    const h = Math.max(2, amp * dist * (H * 0.44));
-    g2.fillStyle = djStutterActive ? `rgba(245,158,11,${(0.2 + 0.8 * dist).toFixed(2)})` : `rgba(56,189,248,${(0.15 + 0.85 * dist).toFixed(2)})`;
-    g2.fillRect(x, cy - h, 3, h * 2);
+  const count = Math.max(24, Math.min(56, Math.floor(W / 12))), gap = W / count;
+  const fill = g2.createLinearGradient(0, 0, W, 0);
+  fill.addColorStop(0, a); fill.addColorStop(0.5, "#fff"); fill.addColorStop(1, b);
+  g2.strokeStyle = djStutterActive ? "#ffb000" : fill;
+  g2.lineWidth = gap * 0.5; g2.lineCap = "round";
+  phase += playing ? 0.09 : 0.02;
+  for (let i = 0; i < count; i++) {
+    const d = Math.abs(i - count / 2) / (count / 2);
+    const level = playing && bins ? (bins[Math.floor(d * 60) + 2] / 255) ** 1.5 : 0.07 + 0.05 * Math.sin(phase * 2 + i / 3);
+    const tall = Math.max(2, level * (1 - d * 0.6) * H * 0.9), x = i * gap + gap / 2;
+    g2.beginPath(); g2.moveTo(x, (H - tall) / 2); g2.lineTo(x, (H + tall) / 2); g2.stroke();
   }
 })();
 
