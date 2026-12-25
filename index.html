@@ -244,6 +244,14 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
 .made-btn span { font-size: 12px; color: #eee9ff; }
 .made-btn i { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #14082b; font-style: normal; font-weight: 800; }
 body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room for the Friends button */
+.hero-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.hero-row .made-btn { padding: 12px; gap: 8px; }
+.hero-row .made-btn strong { font-size: 15px; }
+.hero-row .made-btn span { font-size: 11px; }
+.hero-row .made-btn i { width: 30px; height: 30px; }
+.find-row { display: flex; gap: 8px; width: 100%; }
+.find-row #openSearchBtn { flex: 1; min-width: 0; overflow: hidden; }
+#findInput { width: 100%; user-select: text; }
 .made-page { position: fixed; inset: 0; z-index: 60; display: none; overflow-y: auto; padding: max(18px, env(safe-area-inset-top)) 20px 90px;
   background: radial-gradient(circle at 10% 0, #ff2d9588, transparent 55%), radial-gradient(circle at 90% 100%, #00b3ff77, transparent 55%), #0b0618; }
 .made-page.open { display: block; }
@@ -291,9 +299,17 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
     </div>
   </div>
 
+  <div class="hero-row">
   <button class="made-btn" id="openMadeBtn"><div><strong>Made for you</strong><span>Your own mix, built around you</span></div><i aria-hidden="true">&rarr;</i></button>
 
   <button class="made-btn" id="openDiscoverBtn"><div><strong>Discover</strong><span>30 seconds of the best part. Swipe for more.</span></div><i aria-hidden="true">&#9654;</i></button>
+
+  </div>
+  <div class="find-row">
+    <button class="saved-pill-btn" id="openSearchBtn">&#128269; Search tracks or seed ID</button>
+    <button class="saved-pill-btn" id="openQueueBtn">Queue</button>
+    <button class="saved-pill-btn" id="openHistoryBtn">History</button>
+  </div>
 
   <div class="mode-tabs" id="modeTabs" role="tablist">
     <button class="mode-tab active" data-mode="mix" role="tab">Mix</button>
@@ -390,6 +406,14 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="drawer-btn" id="createColCancel">Cancel</button>
     </div>
     <div class="saved-list" id="savedList"></div>
+  </div>
+</div>
+
+<div class="drawer-backdrop" id="findDrawer">
+  <div class="drawer">
+    <div class="drawer-head"><div class="drawer-title" id="findTitle"></div><button class="drawer-btn" id="closeFindBtn">Done</button></div>
+    <input class="new-col-input" id="findInput" placeholder="Try “warehouse 4 am” or paste a seed ID" maxlength="60" style="flex:none">
+    <div class="saved-list" id="findList"></div>
   </div>
 </div>
 
@@ -1136,6 +1160,12 @@ async function startTrack(manualSkip = false, transitionLabel = "", natural = fa
   busy = true;
   updateUI();
 
+  // your own queue goes before anything automatic
+  if (userQueue.length && manualSkip && transitionLabel !== "💿 MODE SWITCH") {
+    if (playlistQueue) playlistIndex = (playlistIndex + playlistQueue.length - 1) % playlistQueue.length;
+    pendingSharedSeed = userQueue.shift().seedId;
+  }
+
   const seedIn = pendingSharedSeed;
   let seedId = seedIn;
   let preloadedFirst = null;
@@ -1189,6 +1219,7 @@ async function startTrack(manualSkip = false, transitionLabel = "", natural = fa
   likedCurrent = getLikedSeeds().has(seedId);
   savedCurrent = isTrackSaved(seedId);
   chunkIndex = 0;
+  addHistory({ seedId, label: song.label, from: "Player" });
 
   warmNextTrack(selectedMode);
   if (transitionLabel) showDjStatus(transitionLabel, 1400);
@@ -1422,6 +1453,77 @@ $("myMixPlay").onclick = () => {
 $("openSettingsBtn").onclick = () => { syncModeButtons(); $("settingsDrawer").classList.add("open"); };
 $("closeSettingsBtn").onclick = () => $("settingsDrawer").classList.remove("open");
 $("openDiscoverBtn").onclick = () => window.openDiscover ? window.openDiscover() : showDjStatus("Discover is still loading", 2000);
+// ---- queue, history and search ----
+const userQueue = [];
+let findView = "search", findRows = [], findTimer = null;
+const historyKey = () => `chills_history_${currentUser?.uid || "guest"}`;
+function getHistory() { try { return JSON.parse(localStorage.getItem(historyKey()) || "[]"); } catch { return []; } }
+function addHistory(item) { // kept on this device, so it costs no database space
+  try { localStorage.setItem(historyKey(), JSON.stringify([{ ...item, at: Date.now() }, ...getHistory().filter((t) => t.seedId !== item.seedId)].slice(0, 100))); } catch {}
+}
+function addToQueue(item) { userQueue.push({ seedId: item.seedId, label: item.label }); showDjStatus("Added to queue", 1500); if (findView === "queue") renderFind(); }
+window.addHistory = addHistory;
+window.addToQueue = addToQueue;
+
+function playNow(item) {
+  playlistQueue = null; pendingSharedSeed = item.seedId;
+  $("findDrawer").classList.remove("open");
+  startTrack(false, "💿 YOUR PICK");
+}
+function trackRow(t, i, buttons, note) {
+  return `<div class="saved-item"><div class="saved-top"><div class="saved-info"><strong>${escHtml(t.label)}</strong><span>${escHtml(note || t.seedId)}</span></div>
+    <div class="saved-actions">${buttons.map(([act, text]) => `<button class="mini-btn" data-act="${act}" data-i="${i}">${text}</button>`).join("")}</div></div></div>`;
+}
+const PLAY_ADD = [["play", "Play"], ["add", "+ Queue"]];
+function renderFind() {
+  $("findTitle").textContent = { search: "Search", queue: "Up next", history: "History" }[findView];
+  $("findInput").style.display = findView === "search" ? "" : "none";
+  if (findView === "queue") {
+    findRows = userQueue;
+    const genres = Object.keys(SYNTH_BY_MODE).filter((g) => g !== "voicebeta");
+    $("findList").innerHTML = (userQueue.map((t, i) => trackRow(t, i, [["up", "↑"], ["remove", "&times;"]])).join("") || "<div>Nothing queued. The current mode picks what’s next.</div>") +
+      `<div class="drawer-title">Add a genre next</div><div class="saved-actions">${genres.map((g) => `<button class="mini-btn" data-genre="${g}">+ ${escHtml(GENRE_NAMES[g])}</button>`).join("")}</div>`;
+    return;
+  }
+  if (findView === "history") findRows = getHistory();
+  $("findList").innerHTML = findRows.map((t, i) => trackRow(t, i, PLAY_ADD, t.from ? `${t.from} · ${t.seedId}` : "")).join("") ||
+    `<div>${findView === "history" ? "Nothing played yet." : "Search by vibe, genre, track name or seed ID."}</div>`;
+}
+function openFind(view) {
+  findView = view;
+  if (view === "search") { findRows = []; $("findInput").value = ""; }
+  renderFind();
+  $("findDrawer").classList.add("open");
+}
+$("openSearchBtn").onclick = () => { openFind("search"); $("findInput").focus(); };
+$("openQueueBtn").onclick = () => openFind("queue");
+$("openHistoryBtn").onclick = () => openFind("history");
+$("closeFindBtn").onclick = () => $("findDrawer").classList.remove("open");
+$("findInput").oninput = () => {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(async () => {
+    const q = $("findInput").value.trim();
+    try {
+      const res = await fetch(`${API_BASE}/api/search?q=${encodeURIComponent(q)}`);
+      if (!res.ok) throw new Error();
+      const { tracks } = await res.json();
+      if (findView !== "search" || q !== $("findInput").value.trim()) return;
+      findRows = tracks; renderFind();
+      if (!tracks.length && q.length > 1) $("findList").textContent = "No matches. Try a genre or vibe.";
+    } catch { $("findList").textContent = "Search is unavailable right now."; }
+  }, 400);
+};
+$("findList").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const { act, genre } = b.dataset, i = Number(b.dataset.i);
+  if (genre) return addToQueue({ seedId: makeSeedId(genre), label: `${GENRE_NAMES[genre]} track` });
+  if (act === "play") return playNow(findRows[i]);
+  if (act === "add") { addToQueue(findRows[i]); b.textContent = "Queued"; return; }
+  if (act === "remove") userQueue.splice(i, 1);
+  if (act === "up" && i > 0) [userQueue[i - 1], userQueue[i]] = [userQueue[i], userQueue[i - 1]];
+  renderFind();
+};
 $("openMadeBtn").onclick = () => { syncModeButtons(); $("madePage").classList.add("open"); };
 $("closeMadeBtn").onclick = () => $("madePage").classList.remove("open");
 // short animated intro while the first track loads; tap to skip
@@ -1482,7 +1584,7 @@ const endHold = () => {
 addEventListener("pointerup", endHold); addEventListener("pointercancel", endHold);
 addEventListener("touchstart", (e) => { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
 addEventListener("touchend", (e) => {
-  if (!started || holdTriggered) return;
+  if (!started || holdTriggered || e.target.closest(".drawer-backdrop, .made-page, .tt, .fr-back")) return;
   const dx = touchX - e.changedTouches[0].clientX, dy = touchY - e.changedTouches[0].clientY;
   if (Math.abs(dy) >= Math.abs(dx)) {
     if (dy > 48) { djFxMode = "none"; nextAudioSlot = null; startTrack(true, "🎛️ EQ SWEEP"); }
@@ -1494,6 +1596,7 @@ addEventListener("touchend", (e) => {
   }
 });
 addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
   if (e.code === "Space") { e.preventDefault(); $("go").click(); }
   if (e.code === "ArrowUp") { e.preventDefault(); $("next").click(); }
   if (e.code === "ArrowDown") { e.preventDefault(); $("prevBtn").click(); }
