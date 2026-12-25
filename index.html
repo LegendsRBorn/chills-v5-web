@@ -441,7 +441,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <h3>Your moods</h3>
       <button class="genre-tile moment" data-mode="threeam" style="--a:#3b2c85;--b:#1d6fa5"><strong>3 AM Thoughts</strong><span>For when your mind won’t clock out</span></button>
       <button class="genre-tile moment" data-mode="nostalgia" style="--a:#ee6c4d;--b:#a18cd1"><strong>Take Me Back</strong><span>Old summers, old friends, that old feeling</span></button>
-      <button class="genre-tile moment" data-mode="heartbreak" style="--a:#8e5572;--b:#4a5a8a"><strong>Still Healing</strong><span>Soft company for the heavy days</span></button>
+      <button class="genre-tile moment" data-mode="heartbreak" style="--a:#8e5572;--b:#4a5a8a"><strong>Still Healing</strong><span>Soft humming for the heavy days (beta)</span></button>
       <button class="genre-tile moment" data-mode="party" style="--a:#ff0054;--b:#b517ff"><strong>Tonight’s Yours</strong><span>Pre-game to last song</span></button>
       <h3>Your everyday</h3>
       <button class="genre-tile moment" data-mode="morning" style="--a:#ffb000;--b:#43cea2"><strong>Slow Sunrise</strong><span>Ease into the day with something bright</span></button>
@@ -943,7 +943,7 @@ function cacheDecodedBuffer(key, buffer) {
 const trackTotals = new Map();
 const liveSources = new Set();
 function buildChunkKey(seedId, idx) {
-  return `${seedId}:${idx}:${djTempoScale.toFixed(2)}:${djFxMode}`;
+  return `${seedId}:${idx}:${djTempoScale.toFixed(2)}:${djFxMode}:${selectedMode === "heartbreak"}`;
 }
 
 async function fetchChunk(seedId, idx, { autoTrick = false, forceTrick = false } = {}) {
@@ -955,6 +955,7 @@ async function fetchChunk(seedId, idx, { autoTrick = false, forceTrick = false }
       chunkIndex: idx,
       autoTrick,
       forceTrick,
+      hum: selectedMode === "heartbreak", // beta humming
       deck: { tempoScale: djTempoScale },
       fx: { filter: 1, mode: djFxMode }
     })
@@ -1433,22 +1434,25 @@ $("jsonFileInput").onchange = async (e) => {
 };
 
 // ---- DJ set: the host's voice and the teaser before a switch ----
-// the lines come from the server (djlines.js)
-let djLines = { welcome: ["Welcome to the set."], switch: ["Here we go!"] };
-fetch(`${API_BASE}/api/dj-lines`).then((r) => r.ok && r.json()).then((d) => { if (d) djLines = d; }).catch(() => {});
-const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
-function djSay(text) {
-  if (!window.speechSynthesis) return showDjStatus("This browser can’t speak", 2000);
-  const voice = new SpeechSynthesisUtterance(text);
-  voice.rate = 1.05; voice.pitch = 0.8;
-  const level = (v) => waGain && waGain.gain.setTargetAtTime(v, waCtx.currentTime, 0.08);
-  voice.onend = voice.onerror = () => level(1);
-  speechSynthesis.cancel();
-  level(0.4); // dip the music under the voice
-  speechSynthesis.speak(voice);
-  setTimeout(() => level(1), 8000);
+// recorded shout-outs from the server's dj-voice folder
+let djClips = { welcome: [], switch: [] };
+fetch(`${API_BASE}/api/dj-voice`).then((r) => r.ok && r.json()).then((d) => { if (d) djClips = d; }).catch(() => {});
+async function djPlay(list) {
+  if (!list.length) return;
+  const name = list[Math.floor(Math.random() * list.length)];
+  const ctx = getAudioContext();
+  try {
+    const res = await fetch(`${API_BASE}/dj-voice/${encodeURIComponent(name)}`);
+    const src = ctx.createBufferSource();
+    src.buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+    const level = (v) => waGain.gain.setTargetAtTime(v, ctx.currentTime, 0.08);
+    src.connect(ctx.destination); // skips waGain, so only the music dips
+    src.onended = () => level(1);
+    level(0.45);
+    src.start();
+  } catch (e) { console.warn("DJ voice:", e.message); }
 }
-const shout = () => djSay(pickLine(djLines.switch));
+const shout = () => djPlay(djClips.switch);
 // chop one beat of the next track over the end of this one, climbing in pitch like a ringtone
 async function djTease(endAt, gen) {
   const next = await nextTrackPrefetch?.promise;
@@ -1469,7 +1473,7 @@ async function djTease(endAt, gen) {
   }
 }
 function setMode(newMode) {
-  if (newMode === "djset") djSay(pickLine(djLines.welcome)); // phones only allow speech that starts on a tap
+  if (newMode === "djset") { getAudioContext(); djPlay(djClips.welcome); } // phones only allow sound that starts on a tap
   playlistQueue = null; playlistShuffled = false; playlistIndex = 0;
   $("settingsDrawer").classList.remove("open");
   $("madePage").classList.remove("open");
