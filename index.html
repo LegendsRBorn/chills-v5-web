@@ -292,6 +292,8 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
 
   <button class="made-btn" id="openMadeBtn"><div><strong>Made for you</strong><span>Your own mix, built around you</span></div><i aria-hidden="true">&rarr;</i></button>
 
+  <button class="made-btn" id="openDiscoverBtn"><div><strong>Discover</strong><span>30 seconds of the best part. Swipe for more.</span></div><i aria-hidden="true">&#9654;</i></button>
+
   <div class="mode-tabs" id="modeTabs" role="tablist">
     <button class="mode-tab active" data-mode="mix" role="tab">Mix</button>
     <button class="mode-tab" data-mode="edm" role="tab">EDM</button>
@@ -404,7 +406,7 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
       <button class="genre-tile" data-mode="foryou"><strong>Your Sound</strong><span>It learns what you love (sign in)</span></button>
       <button class="genre-tile" id="myMixTile"><strong>Built by You</strong><span>Your genres, shuffled your way</span></button>
       <h3>Workout sessions</h3>
-      <button class="genre-tile moment" data-mode="heavy" style="--a:#ff1744;--b:#7b2cff"><strong>Heavy Lift Sesh</strong><span>Built for deadlifts, squats and that last bench rep</span></button>
+      <button class="genre-tile moment" data-mode="heavy" style="--a:#ff1744;--b:#7b2cff"><strong>Heavy Lift Sesh</strong><span>Warm-up to your last bench rep, building as you go</span></button>
       <button class="genre-tile moment" data-mode="sweat" style="--a:#ff512f;--b:#ff2d95"><strong>Sweat It Out</strong><span>HIIT, burpees, jump rope: all gas</span></button>
       <button class="genre-tile moment" data-mode="miles" style="--a:#00b3ff;--b:#00f5a0"><strong>Chasing Miles</strong><span>For your runs and rides, one stride per beat</span></button>
       <h3>On the move</h3>
@@ -466,12 +468,7 @@ const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 // activity modes rotate through these genres
 const ACTIVITIES = {
  "heavy": {
-  "genres": [
-   "phonk",
-   "metal",
-   "hardrock",
-   "lift"
-  ],
+  "genres": ["lift", "phonk", "edm"],
   "frames": [
    "Chalk up.",
    "One more plate.",
@@ -481,11 +478,7 @@ const ACTIVITIES = {
   "b": "#7b2cff"
  },
  "sweat": {
-  "genres": [
-   "edm",
-   "techno",
-   "phonk"
-  ],
+  "genres": ["phonk", "edm", "techno"],
   "frames": [
    "Heart rate up.",
    "No slowing down.",
@@ -495,12 +488,7 @@ const ACTIVITIES = {
   "b": "#ff2d95"
  },
  "miles": {
-  "genres": [
-   "edm",
-   "techno",
-   "synthwave",
-   "afro"
-  ],
+  "genres": ["afro", "synthwave", "edm", "techno"],
   "frames": [
    "Lace up.",
    "Find your pace.",
@@ -510,11 +498,7 @@ const ACTIVITIES = {
   "b": "#00f5a0"
  },
  "nightdrive": {
-  "genres": [
-   "synthwave",
-   "lift",
-   "lofi"
-  ],
+  "genres": ["lofi", "synthwave", "lift"],
   "frames": [
    "City lights.",
    "Empty lanes.",
@@ -524,12 +508,7 @@ const ACTIVITIES = {
   "b": "#00d4ff"
  },
  "roadtrip": {
-  "genres": [
-   "country",
-   "rock",
-   "afro",
-   "edm"
-  ],
+  "genres": ["country", "rock", "afro", "edm"],
   "frames": [
    "Bags in the back.",
    "Who’s got the aux?",
@@ -539,11 +518,7 @@ const ACTIVITIES = {
   "b": "#ffd600"
  },
  "commute": {
-  "genres": [
-   "lift",
-   "synthwave",
-   "edm"
-  ],
+  "genres": ["synthwave", "lift", "edm"],
   "frames": [
    "Headphones on.",
    "World off.",
@@ -553,10 +528,7 @@ const ACTIVITIES = {
   "b": "#ffb000"
  },
  "threeam": {
-  "genres": [
-   "lofi",
-   "jazz"
-  ],
+  "genres": ["lofi", "jazz"],
   "frames": [
    "Still up?",
    "Same.",
@@ -566,11 +538,7 @@ const ACTIVITIES = {
   "b": "#1d6fa5"
  },
  "nostalgia": {
-  "genres": [
-   "oldschool",
-   "synthwave",
-   "rock"
-  ],
+  "genres": ["synthwave", "oldschool", "rock"],
   "frames": [
    "Remember that summer?",
    "That one song?",
@@ -580,11 +548,7 @@ const ACTIVITIES = {
   "b": "#a18cd1"
  },
  "heartbreak": {
-  "genres": [
-   "lofi",
-   "rock",
-   "jazz"
-  ],
+  "genres": ["lofi", "jazz", "rock"],
   "frames": [
    "No rush.",
    "Feel it all.",
@@ -594,11 +558,7 @@ const ACTIVITIES = {
   "b": "#4a5a8a"
  },
  "party": {
-  "genres": [
-   "edm",
-   "afro",
-   "lift"
-  ],
+  "genres": ["afro", "lift", "edm"],
   "frames": [
    "Phone a friend.",
    "Turn it up.",
@@ -608,11 +568,7 @@ const ACTIVITIES = {
   "b": "#b517ff"
  },
  "morning": {
-  "genres": [
-   "afro",
-   "country",
-   "focus"
-  ],
+  "genres": ["focus", "afro", "country"],
   "frames": [
    "Morning.",
    "Stretch a little.",
@@ -622,10 +578,7 @@ const ACTIVITIES = {
   "b": "#43cea2"
  },
  "locked": {
-  "genres": [
-   "focus",
-   "lofi"
-  ],
+  "genres": ["focus", "lofi"],
   "frames": [
    "Phone down.",
    "One task.",
@@ -635,11 +588,7 @@ const ACTIVITIES = {
   "b": "#43e97b"
  },
  "kitchen": {
-  "genres": [
-   "afro",
-   "jazz",
-   "country"
-  ],
+  "genres": ["jazz", "country", "afro"],
   "frames": [
    "Apron on.",
    "Stir to the beat.",
@@ -649,10 +598,7 @@ const ACTIVITIES = {
   "b": "#dd2476"
  },
  "rainy": {
-  "genres": [
-   "lofi",
-   "jazz"
-  ],
+  "genres": ["jazz", "lofi"],
   "frames": [
    "Grey outside.",
    "Warm inside.",
@@ -676,6 +622,7 @@ const ACTIVITIES = {
   "b": "#4b3f8f"
  }
 };
+const moodSteps = new Map(); // seedId -> where it sits in a mood's energy order
 const GENRE_NAMES = {
   heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
   mix: "Auto-Mix",
@@ -834,7 +781,12 @@ async function nextSeed() {
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t load your mix");
     return (await res.json()).seedId;
   }
-  if (selectedMode !== "mymix") return makeSeedId(resolveNextMode(null));
+  if (selectedMode !== "mymix") {
+    const genre = resolveNextMode(null), seedId = makeSeedId(genre);
+    const list = ACTIVITIES[selectedMode]?.genres;
+    if (list) moodSteps.set(seedId, { mode: selectedMode, step: list.indexOf(genre) });
+    return seedId;
+  }
   if (!mixId) await createMix();
   let res = await postJson(`/api/mymix/${mixId}/next`);
   if (res.status === 404) { await createMix(); res = await postJson(`/api/mymix/${mixId}/next`); } // server restarted
@@ -852,8 +804,9 @@ function resolveNextMode(seedStr) {
   }
   const list = ACTIVITIES[selectedMode]?.genres;
   if (list) {
-    const fresh = list.filter((g) => g !== song?.mode);
-    return fresh[Math.floor(Math.random() * fresh.length)];
+    // each track steps up in energy, then stays at the top
+    const last = moodSteps.get(song?.seedId);
+    return list[last?.mode === selectedMode ? Math.min(last.step + 1, list.length - 1) : 0];
   }
   return selectedMode;
 }
@@ -1467,6 +1420,7 @@ $("myMixPlay").onclick = () => {
 };
 $("openSettingsBtn").onclick = () => { syncModeButtons(); $("settingsDrawer").classList.add("open"); };
 $("closeSettingsBtn").onclick = () => $("settingsDrawer").classList.remove("open");
+$("openDiscoverBtn").onclick = () => window.openDiscover ? window.openDiscover() : showDjStatus("Discover is still loading", 2000);
 $("openMadeBtn").onclick = () => { syncModeButtons(); $("madePage").classList.add("open"); };
 $("closeMadeBtn").onclick = () => $("madePage").classList.remove("open");
 // short animated intro while the first track loads; tap to skip
