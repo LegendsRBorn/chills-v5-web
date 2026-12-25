@@ -233,6 +233,24 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
 .auth-avatar-btn:not(.signed-in) > * { display: none !important; }
 .auth-avatar-btn:not(.signed-in)::after { content: "Sign up"; }
 </style>
+<style>
+.made-btn { width: 100%; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; color: #fff; text-align: left;
+  padding: 16px 20px; border: 1px solid #ffffff40; border-radius: 18px; backdrop-filter: blur(10px);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--a) 60%, #150d2b), color-mix(in srgb, var(--b) 45%, #150d2b));
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--a) 35%, transparent); transition: transform .15s; }
+.made-btn:hover { transform: translateY(-2px); }
+.made-btn div { display: flex; flex-direction: column; gap: 3px; }
+.made-btn strong { font-size: 18px; font-weight: 800; }
+.made-btn span { font-size: 12px; color: #eee9ff; }
+.made-btn i { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #14082b; font-style: normal; font-weight: 800; }
+.made-page { position: fixed; inset: 0; z-index: 60; display: none; overflow-y: auto; padding: max(18px, env(safe-area-inset-top)) 20px 90px;
+  background: radial-gradient(circle at 10% 0, #ff2d9588, transparent 55%), radial-gradient(circle at 90% 100%, #00b3ff77, transparent 55%), #0b0618; }
+.made-page.open { display: block; }
+.made-inner { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; align-items: stretch; }
+.made-inner > .drawer-btn { align-self: flex-start; }
+.made-inner h2 { font-size: 34px; margin: 18px 0; }
+.made-inner .genre-grid { overflow: visible; }
+</style>
 </head>
 <body>
 
@@ -260,6 +278,8 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
       <button id="signOutBtn" class="btn-signout" style="display:none;">Sign out</button>
     </div>
   </div>
+
+  <button class="made-btn" id="openMadeBtn"><div><strong>Made for you</strong><span>Your own mix, built around you</span></div><i aria-hidden="true">&rarr;</i></button>
 
   <div class="mode-tabs" id="modeTabs" role="tablist">
     <button class="mode-tab active" data-mode="mix" role="tab">Mix</button>
@@ -359,24 +379,37 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
   </div>
 </div>
 
+<div class="made-page" id="madePage">
+  <div class="made-inner">
+    <button class="drawer-btn" id="closeMadeBtn">&larr; Back</button>
+    <h2>Made for you</h2>
+    <div id="myMixPanel" hidden style="margin-bottom:12px;overflow-y:auto;flex-shrink:0">
+      <div id="myMixList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px"></div>
+      <label style="display:block;margin:12px 0;font-size:13px"><input type="checkbox" id="myMixLiked"> Play songs I’ve liked in these genres (needs sign-in)</label>
+      <button class="drawer-btn" id="myMixPlay">Play Custom Mix</button>
+    </div>
+    <div class="genre-grid" id="madeGrid">
+      <button class="genre-tile" data-mode="foryou"><strong>My Mix</strong><span>Picked from what you listen to (sign in)</span></button>
+      <button class="genre-tile" id="myMixTile"><strong>Custom Mix</strong><span>Pick your genres, played in random order</span></button>
+    </div>
+  </div>
+</div>
+
 <div class="drawer-backdrop" id="settingsDrawer">
   <div class="drawer">
     <div class="drawer-head">
       <div class="drawer-title">Genres &amp; Mix Mode</div>
       <button class="drawer-btn" id="closeSettingsBtn">Done</button>
     </div>
-    <div id="myMixPanel" hidden style="margin-bottom:12px;overflow-y:auto;max-height:45vh;flex-shrink:0">
-      <div id="myMixList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px"></div>
-      <label style="display:block;margin:12px 0;font-size:13px"><input type="checkbox" id="myMixLiked"> Play songs I’ve liked in these genres (needs sign-in)</label>
-      <button class="drawer-btn" id="myMixPlay">Play Custom Mix</button>
-    </div>
     <div class="genre-grid" id="genreGrid">
-      <button class="genre-tile" data-mode="foryou"><strong>My Mix</strong><span>Picked from what you listen to (sign in)</span></button>
-      <button class="genre-tile" id="myMixTile"><strong>Custom Mix</strong><span>Pick your genres, played in random order</span></button>
+      <button class="genre-tile" data-mode="gym"><strong>Gym</strong><span>Hard-hitting: EDM, hip-hop, phonk, rock &amp; metal</span></button>
+      <button class="genre-tile" data-mode="running"><strong>Running</strong><span>Steady drive: EDM, techno, synthwave &amp; afro</span></button>
+      <button class="genre-tile" data-mode="party"><strong>Party</strong><span>EDM, afro &amp; hip-hop</span></button>
+      <button class="genre-tile" data-mode="sleep"><strong>Sleep</strong><span>Calm, nature &amp; spiritual</span></button>
       <button class="genre-tile" data-mode="voicebeta"><strong>Voice Beta</strong><span>Sung hooks over lo-fi, synthwave, EDM &amp; hip-hop</span></button>
       <button class="genre-tile active" data-mode="mix"><strong>Auto-Mix</strong><span>Rotates EDM, Hip-Hop, Phonk, Afro, Synthwave &amp; Techno</span></button>
       <button class="genre-tile" data-mode="edm"><strong>EDM Festival</strong><span>Supersaw, Bigroom, Electro, Future Bass</span></button>
-      <button class="genre-tile" data-mode="lift"><strong>Hip-Hop &amp; Trap</strong><span>808s, dark plucks, rolling hi-hats</span></button>
+      <button class="genre-tile" data-mode="lift"><strong>Hip-Hop &amp; Trap</strong><span>Deep 808s, simple beats, synth riffs</span></button>
       <button class="genre-tile" data-mode="oldschool"><strong>Old-School Hip-Hop</strong><span>Boom-bap drums, deep bass &amp; high synth leads</span></button>
       <button class="genre-tile" data-mode="phonk"><strong>Phonk</strong><span>Tuned cowbell melodies, dark 808s &amp; Phrygian grit</span></button>
       <button class="genre-tile" data-mode="afro"><strong>Afro &amp; Amapiano</strong><span>Syncopated congas, bongos, clave &amp; log-drum bounces</span></button>
@@ -403,7 +436,15 @@ const $ = (id) => document.getElementById(id);
 
 const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
+// activity modes rotate through these genres
+const ACTIVITIES = {
+  gym: ["edm", "lift", "phonk", "hardrock", "metal"],
+  running: ["edm", "techno", "synthwave", "afro"],
+  party: ["edm", "afro", "lift"],
+  sleep: ["calm", "nature", "spiritual"]
+};
 const GENRE_NAMES = {
+  gym: "Gym", running: "Running", party: "Party", sleep: "Sleep",
   mix: "Auto-Mix",
   mymix: "Custom Mix",
   foryou: "My Mix",
@@ -576,6 +617,11 @@ function resolveNextMode(seedStr) {
     if (mixStep >= mixOrder.length) { mixOrder = shuffleArray(MIX_POOL); mixStep = 0; }
     return mixOrder[mixStep++];
   }
+  const list = ACTIVITIES[selectedMode];
+  if (list) {
+    const fresh = list.filter((g) => g !== song?.mode);
+    return fresh[Math.floor(Math.random() * fresh.length)];
+  }
   return selectedMode;
 }
 function showDjStatus(label, holdMs = 1500) {
@@ -599,7 +645,7 @@ function syncDjStrip() {
 function syncModeButtons() {
   $("activeGenreLabel").textContent = GENRE_NAMES[selectedMode] || "Auto-Mix";
   $("myMixTile").classList.toggle("active", selectedMode === "mymix");
-  document.querySelectorAll("#genreGrid .genre-tile").forEach((t) => t.classList.toggle("active", t.dataset.mode === selectedMode));
+  document.querySelectorAll(".genre-grid .genre-tile").forEach((t) => t.classList.toggle("active", t.dataset.mode === selectedMode));
   document.querySelectorAll("#modeTabs .mode-tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === selectedMode));
 }
 if (pendingSharedSeed) {
@@ -611,7 +657,7 @@ function renderTrackCard() {
   syncDjStrip();
   if (!song) return;
   const modeTag = song.mode === "lift" ? "HIP-HOP" : song.mode.toUpperCase();
-  const mixTag = !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "foryou" ? "MY MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
+  const mixTag = !playlistQueue && ACTIVITIES[selectedMode] ? `${selectedMode.toUpperCase()} · ` : !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "foryou" ? "MY MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
   $("trackLabel").textContent = song.label;
   $("trackSub").textContent = `${mixTag}${modeTag} · ${song.bpm} BPM · Chunk ${chunkIndex}`;
   $("likeBtn").classList.toggle("liked", likedCurrent);
@@ -1164,6 +1210,7 @@ $("jsonFileInput").onchange = async (e) => {
 function setMode(newMode) {
   playlistQueue = null; playlistShuffled = false; playlistIndex = 0;
   $("settingsDrawer").classList.remove("open");
+  $("madePage").classList.remove("open");
   selectedMode = newMode; syncModeButtons();
   warmNextTrack(newMode);
   if (started) startTrack(true, "💿 MODE SWITCH");
@@ -1172,7 +1219,7 @@ function setMode(newMode) {
   }
 }
 $("myMixList").innerHTML = Object.entries(GENRE_NAMES)
-  .filter(([id]) => id !== "mix" && id !== "mymix" && id !== "voicebeta" && id !== "foryou")
+  .filter(([id]) => id !== "mix" && id !== "mymix" && id !== "voicebeta" && id !== "foryou" && !ACTIVITIES[id])
   .map(([id, label]) => `<label><input type="checkbox" value="${id}" ${myMix.genres.includes(id) ? "checked" : ""}> ${escHtml(label)}</label>`).join("");
 $("myMixLiked").checked = myMix.liked;
 $("myMixTile").onclick = () => { $("myMixPanel").hidden = !$("myMixPanel").hidden; };
@@ -1187,6 +1234,9 @@ $("myMixPlay").onclick = () => {
 };
 $("openSettingsBtn").onclick = () => { syncModeButtons(); $("settingsDrawer").classList.add("open"); };
 $("closeSettingsBtn").onclick = () => $("settingsDrawer").classList.remove("open");
+$("openMadeBtn").onclick = () => { syncModeButtons(); $("madePage").classList.add("open"); };
+$("closeMadeBtn").onclick = () => $("madePage").classList.remove("open");
+$("madeGrid").onclick = (e) => { const t = e.target.closest("[data-mode]"); if (t) setMode(t.dataset.mode); };
 $("genreGrid").onclick = (e) => { const t = e.target.closest("[data-mode]"); if (t) setMode(t.dataset.mode); };
 $("modeTabs").onclick = (e) => { const t = e.target.closest("[data-mode]"); if (t) setMode(t.dataset.mode); };
 
