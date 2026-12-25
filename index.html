@@ -442,6 +442,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="genre-tile moment" data-mode="threeam" style="--a:#3b2c85;--b:#1d6fa5"><strong>3 AM Thoughts</strong><span>For when your mind won’t clock out</span></button>
       <button class="genre-tile moment" data-mode="nostalgia" style="--a:#ee6c4d;--b:#a18cd1"><strong>Take Me Back</strong><span>Old summers, old friends, that old feeling</span></button>
       <button class="genre-tile moment" data-mode="heartbreak" style="--a:#8e5572;--b:#4a5a8a"><strong>Still Healing</strong><span>Soft humming for the heavy days (beta)</span></button>
+      <button class="genre-tile moment" data-mode="love" style="--a:#ff5c8a;--b:#ffb199"><strong>In Love</strong><span>Warm piano and humming for someone special</span></button>
       <button class="genre-tile moment" data-mode="party" style="--a:#ff0054;--b:#b517ff"><strong>Tonight’s Yours</strong><span>Pre-game to last song</span></button>
       <h3>Your everyday</h3>
       <button class="genre-tile moment" data-mode="morning" style="--a:#ffb000;--b:#43cea2"><strong>Slow Sunrise</strong><span>Ease into the day with something bright</span></button>
@@ -575,7 +576,7 @@ const ACTIVITIES = {
   "b": "#a18cd1"
  },
  "heartbreak": {
-  "genres": ["lofi", "jazz", "rock"],
+  "genres": ["heartbreak"],
   "frames": [
    "No rush.",
    "Feel it all.",
@@ -583,6 +584,12 @@ const ACTIVITIES = {
   ],
   "a": "#8e5572",
   "b": "#4a5a8a"
+ },
+ "love": {
+  "genres": ["love"],
+  "frames": ["That feeling.", "You know the one.", "This one’s for them."],
+  "a": "#ff5c8a",
+  "b": "#ffb199"
  },
  "party": {
   "genres": ["afro", "lift", "edm"],
@@ -652,7 +659,7 @@ const ACTIVITIES = {
 const moodSteps = new Map(); // seedId -> where it sits in a mood's energy order
 const GENRE_NAMES = {
   djset: "DJ Set",
-  heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
+  heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", love: "In Love", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
   mix: "Auto-Mix",
   mymix: "Built by You",
   foryou: "Your Sound",
@@ -677,6 +684,8 @@ const GENRE_NAMES = {
 };
 const SYNTH_BY_MODE = {
   voicebeta: "voice",
+  heartbreak: "piano",
+  love: "piano",
   edm: "anthem",
   lift: "brass",
   phonk: "phonkCow",
@@ -1655,7 +1664,7 @@ const GENRE_COLORS = {
   afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], focus: ["#4facfe", "#43e97b"],
   rock: ["#ff512f", "#dd2476"], hardrock: ["#f83600", "#f9d423"], metal: ["#8e9eab", "#ff1744"], country: ["#f7971e", "#ffd200"],
   jazz: ["#f6a365", "#a18cd1"], lofi: ["#a18cd1", "#fbc2eb"], calm: ["#43cea2", "#4aa8ff"], nature: ["#56ab2f", "#a8e063"],
-  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"]
+  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"]
 };
 let analyser = null, bins = null, shownMode = "";
 (function draw() {
