@@ -250,6 +250,17 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
 .made-inner > .drawer-btn { align-self: flex-start; }
 .made-inner h2 { font-size: 34px; margin: 18px 0; }
 .made-inner .genre-grid { overflow: visible; }
+.made-inner h3 { grid-column: 1 / -1; margin: 14px 0 0; font-size: 15px; }
+.genre-tile.moment { min-height: 104px; justify-content: flex-end; background: linear-gradient(140deg, color-mix(in srgb, var(--a) 65%, #150d2b), color-mix(in srgb, var(--b) 40%, #150d2b)) !important; }
+.intro { position: fixed; inset: 0; z-index: 1500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px; text-align: center; color: #fff; cursor: pointer;
+  background: radial-gradient(circle at 20% 15%, var(--a), transparent 55%), radial-gradient(circle at 85% 85%, var(--b), transparent 55%), #0b0618; }
+.intro h2 { margin: 0; max-width: 12ch; font-size: clamp(2.4rem, 11vw, 4.2rem); font-weight: 800; line-height: 1.1; animation: intro-in .6s ease both; }
+.intro .bars { display: flex; align-items: center; gap: 6px; height: 90px; }
+.intro .bars i { width: 6px; height: 100%; border-radius: 9px; background: #fff; animation: intro-bar .9s ease-in-out infinite alternate; }
+.intro small { opacity: .75; }
+@keyframes intro-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+@keyframes intro-bar { from { transform: scaleY(.15); } }
+@media (prefers-reduced-motion: reduce) { .intro h2, .intro .bars i { animation: none; } }
 </style>
 </head>
 <body>
@@ -386,11 +397,31 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
     <div id="myMixPanel" hidden style="margin-bottom:12px;overflow-y:auto;flex-shrink:0">
       <div id="myMixList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px"></div>
       <label style="display:block;margin:12px 0;font-size:13px"><input type="checkbox" id="myMixLiked"> Play songs I’ve liked in these genres (needs sign-in)</label>
-      <button class="drawer-btn" id="myMixPlay">Play Custom Mix</button>
+      <button class="drawer-btn" id="myMixPlay">Play your blend</button>
     </div>
     <div class="genre-grid" id="madeGrid">
-      <button class="genre-tile" data-mode="foryou"><strong>My Mix</strong><span>Picked from what you listen to (sign in)</span></button>
-      <button class="genre-tile" id="myMixTile"><strong>Custom Mix</strong><span>Pick your genres, played in random order</span></button>
+      <h3>Yours</h3>
+      <button class="genre-tile" data-mode="foryou"><strong>Your Sound</strong><span>It learns what you love (sign in)</span></button>
+      <button class="genre-tile" id="myMixTile"><strong>Built by You</strong><span>Your genres, shuffled your way</span></button>
+      <h3>Workout sessions</h3>
+      <button class="genre-tile moment" data-mode="heavy" style="--a:#ff1744;--b:#7b2cff"><strong>Heavy Lift Sesh</strong><span>Built for deadlifts, squats and that last bench rep</span></button>
+      <button class="genre-tile moment" data-mode="sweat" style="--a:#ff512f;--b:#ff2d95"><strong>Sweat It Out</strong><span>HIIT, burpees, jump rope: all gas</span></button>
+      <button class="genre-tile moment" data-mode="miles" style="--a:#00b3ff;--b:#00f5a0"><strong>Chasing Miles</strong><span>For your runs and rides, one stride per beat</span></button>
+      <h3>On the move</h3>
+      <button class="genre-tile moment" data-mode="nightdrive" style="--a:#7b2cff;--b:#00d4ff"><strong>Midnight Drive</strong><span>Empty roads, city lights, windows cracked</span></button>
+      <button class="genre-tile moment" data-mode="roadtrip" style="--a:#ff8a00;--b:#ffd600"><strong>Windows Down</strong><span>Road trips with your people and no rush</span></button>
+      <button class="genre-tile moment" data-mode="commute" style="--a:#ff2d95;--b:#ffb000"><strong>My Own Movie</strong><span>Headphones on, you’re the main character</span></button>
+      <h3>Your moods</h3>
+      <button class="genre-tile moment" data-mode="threeam" style="--a:#3b2c85;--b:#1d6fa5"><strong>3 AM Thoughts</strong><span>For when your mind won’t clock out</span></button>
+      <button class="genre-tile moment" data-mode="nostalgia" style="--a:#ee6c4d;--b:#a18cd1"><strong>Take Me Back</strong><span>Old summers, old friends, that old feeling</span></button>
+      <button class="genre-tile moment" data-mode="heartbreak" style="--a:#8e5572;--b:#4a5a8a"><strong>Still Healing</strong><span>Soft company for the heavy days</span></button>
+      <button class="genre-tile moment" data-mode="party" style="--a:#ff0054;--b:#b517ff"><strong>Tonight’s Yours</strong><span>Pre-game to last song</span></button>
+      <h3>Your everyday</h3>
+      <button class="genre-tile moment" data-mode="morning" style="--a:#ffb000;--b:#43cea2"><strong>Slow Sunrise</strong><span>Ease into the day with something bright</span></button>
+      <button class="genre-tile moment" data-mode="locked" style="--a:#4facfe;--b:#43e97b"><strong>Locked In</strong><span>Study or deep work, no distractions</span></button>
+      <button class="genre-tile moment" data-mode="kitchen" style="--a:#f7971e;--b:#dd2476"><strong>Kitchen Dance Floor</strong><span>Cooking, cleaning, dancing with a spoon</span></button>
+      <button class="genre-tile moment" data-mode="rainy" style="--a:#4b6cb7;--b:#6a8caf"><strong>Rain on the Window</strong><span>Chai, blanket, grey skies</span></button>
+      <button class="genre-tile moment" data-mode="sleep" style="--a:#1a2a6c;--b:#4b3f8f"><strong>Drift Off</strong><span>Lights out, breathing slows</span></button>
     </div>
   </div>
 </div>
@@ -402,10 +433,6 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
       <button class="drawer-btn" id="closeSettingsBtn">Done</button>
     </div>
     <div class="genre-grid" id="genreGrid">
-      <button class="genre-tile" data-mode="gym"><strong>Gym</strong><span>Hard-hitting: EDM, hip-hop, phonk, rock &amp; metal</span></button>
-      <button class="genre-tile" data-mode="running"><strong>Running</strong><span>Steady drive: EDM, techno, synthwave &amp; afro</span></button>
-      <button class="genre-tile" data-mode="party"><strong>Party</strong><span>EDM, afro &amp; hip-hop</span></button>
-      <button class="genre-tile" data-mode="sleep"><strong>Sleep</strong><span>Calm, nature &amp; spiritual</span></button>
       <button class="genre-tile" data-mode="voicebeta"><strong>Voice Beta</strong><span>Sung hooks over lo-fi, synthwave, EDM &amp; hip-hop</span></button>
       <button class="genre-tile active" data-mode="mix"><strong>Auto-Mix</strong><span>Rotates EDM, Hip-Hop, Phonk, Afro, Synthwave &amp; Techno</span></button>
       <button class="genre-tile" data-mode="edm"><strong>EDM Festival</strong><span>Supersaw, Bigroom, Electro, Future Bass</span></button>
@@ -438,16 +465,222 @@ const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 // activity modes rotate through these genres
 const ACTIVITIES = {
-  gym: ["edm", "lift", "phonk", "hardrock", "metal"],
-  running: ["edm", "techno", "synthwave", "afro"],
-  party: ["edm", "afro", "lift"],
-  sleep: ["calm", "nature", "spiritual"]
+ "heavy": {
+  "genres": [
+   "phonk",
+   "metal",
+   "hardrock",
+   "lift"
+  ],
+  "frames": [
+   "Chalk up.",
+   "One more plate.",
+   "Your heavy sesh."
+  ],
+  "a": "#ff1744",
+  "b": "#7b2cff"
+ },
+ "sweat": {
+  "genres": [
+   "edm",
+   "techno",
+   "phonk"
+  ],
+  "frames": [
+   "Heart rate up.",
+   "No slowing down.",
+   "Here’s some energy for you."
+  ],
+  "a": "#ff512f",
+  "b": "#ff2d95"
+ },
+ "miles": {
+  "genres": [
+   "edm",
+   "techno",
+   "synthwave",
+   "afro"
+  ],
+  "frames": [
+   "Lace up.",
+   "Find your pace.",
+   "Go get those miles."
+  ],
+  "a": "#00b3ff",
+  "b": "#00f5a0"
+ },
+ "nightdrive": {
+  "genres": [
+   "synthwave",
+   "lift",
+   "lofi"
+  ],
+  "frames": [
+   "City lights.",
+   "Empty lanes.",
+   "Just you and the road."
+  ],
+  "a": "#7b2cff",
+  "b": "#00d4ff"
+ },
+ "roadtrip": {
+  "genres": [
+   "country",
+   "rock",
+   "afro",
+   "edm"
+  ],
+  "frames": [
+   "Bags in the back.",
+   "Who’s got the aux?",
+   "We’ve got it."
+  ],
+  "a": "#ff8a00",
+  "b": "#ffd600"
+ },
+ "commute": {
+  "genres": [
+   "lift",
+   "synthwave",
+   "edm"
+  ],
+  "frames": [
+   "Headphones on.",
+   "World off.",
+   "Roll your scene."
+  ],
+  "a": "#ff2d95",
+  "b": "#ffb000"
+ },
+ "threeam": {
+  "genres": [
+   "lofi",
+   "jazz"
+  ],
+  "frames": [
+   "Still up?",
+   "Same.",
+   "Let it play."
+  ],
+  "a": "#3b2c85",
+  "b": "#1d6fa5"
+ },
+ "nostalgia": {
+  "genres": [
+   "oldschool",
+   "synthwave",
+   "rock"
+  ],
+  "frames": [
+   "Remember that summer?",
+   "That one song?",
+   "Let’s go back."
+  ],
+  "a": "#ee6c4d",
+  "b": "#a18cd1"
+ },
+ "heartbreak": {
+  "genres": [
+   "lofi",
+   "rock",
+   "jazz"
+  ],
+  "frames": [
+   "No rush.",
+   "Feel it all.",
+   "We’ll keep you company."
+  ],
+  "a": "#8e5572",
+  "b": "#4a5a8a"
+ },
+ "party": {
+  "genres": [
+   "edm",
+   "afro",
+   "lift"
+  ],
+  "frames": [
+   "Phone a friend.",
+   "Turn it up.",
+   "Tonight’s yours."
+  ],
+  "a": "#ff0054",
+  "b": "#b517ff"
+ },
+ "morning": {
+  "genres": [
+   "afro",
+   "country",
+   "focus"
+  ],
+  "frames": [
+   "Morning.",
+   "Stretch a little.",
+   "Here’s your sunshine."
+  ],
+  "a": "#ffb000",
+  "b": "#43cea2"
+ },
+ "locked": {
+  "genres": [
+   "focus",
+   "lofi"
+  ],
+  "frames": [
+   "Phone down.",
+   "One task.",
+   "Lock in."
+  ],
+  "a": "#4facfe",
+  "b": "#43e97b"
+ },
+ "kitchen": {
+  "genres": [
+   "afro",
+   "jazz",
+   "country"
+  ],
+  "frames": [
+   "Apron on.",
+   "Stir to the beat.",
+   "Dance a little."
+  ],
+  "a": "#f7971e",
+  "b": "#dd2476"
+ },
+ "rainy": {
+  "genres": [
+   "lofi",
+   "jazz"
+  ],
+  "frames": [
+   "Grey outside.",
+   "Warm inside.",
+   "Stay a while."
+  ],
+  "a": "#4b6cb7",
+  "b": "#6a8caf"
+ },
+ "sleep": {
+  "genres": [
+   "calm",
+   "nature",
+   "spiritual"
+  ],
+  "frames": [
+   "Lights low.",
+   "Breathe out.",
+   "Sleep well."
+  ],
+  "a": "#1a2a6c",
+  "b": "#4b3f8f"
+ }
 };
 const GENRE_NAMES = {
-  gym: "Gym", running: "Running", party: "Party", sleep: "Sleep",
+  heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
   mix: "Auto-Mix",
-  mymix: "Custom Mix",
-  foryou: "My Mix",
+  mymix: "Built by You",
+  foryou: "Your Sound",
   voicebeta: "Voice Beta",
   edm: "EDM Festival",
   lift: "Hip-Hop & Trap",
@@ -617,7 +850,7 @@ function resolveNextMode(seedStr) {
     if (mixStep >= mixOrder.length) { mixOrder = shuffleArray(MIX_POOL); mixStep = 0; }
     return mixOrder[mixStep++];
   }
-  const list = ACTIVITIES[selectedMode];
+  const list = ACTIVITIES[selectedMode]?.genres;
   if (list) {
     const fresh = list.filter((g) => g !== song?.mode);
     return fresh[Math.floor(Math.random() * fresh.length)];
@@ -657,7 +890,7 @@ function renderTrackCard() {
   syncDjStrip();
   if (!song) return;
   const modeTag = song.mode === "lift" ? "HIP-HOP" : song.mode.toUpperCase();
-  const mixTag = !playlistQueue && ACTIVITIES[selectedMode] ? `${selectedMode.toUpperCase()} · ` : !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "foryou" ? "MY MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
+  const mixTag = !playlistQueue && ACTIVITIES[selectedMode] ? `${GENRE_NAMES[selectedMode].toUpperCase()} · ` : !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "foryou" ? "MY MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
   $("trackLabel").textContent = song.label;
   $("trackSub").textContent = `${mixTag}${modeTag} · ${song.bpm} BPM · Chunk ${chunkIndex}`;
   $("likeBtn").classList.toggle("liked", likedCurrent);
@@ -1236,7 +1469,32 @@ $("openSettingsBtn").onclick = () => { syncModeButtons(); $("settingsDrawer").cl
 $("closeSettingsBtn").onclick = () => $("settingsDrawer").classList.remove("open");
 $("openMadeBtn").onclick = () => { syncModeButtons(); $("madePage").classList.add("open"); };
 $("closeMadeBtn").onclick = () => $("madePage").classList.remove("open");
-$("madeGrid").onclick = (e) => { const t = e.target.closest("[data-mode]"); if (t) setMode(t.dataset.mode); };
+// short animated intro while the first track loads; tap to skip
+function playIntro(id) {
+  const { frames, a, b } = ACTIVITIES[id];
+  const el = document.createElement("div");
+  el.className = "intro";
+  el.style.setProperty("--a", a); el.style.setProperty("--b", b);
+  el.innerHTML = `<small>${GENRE_NAMES[id]}</small><div class="bars">${Array.from({ length: 19 }, (_, i) => `<i style="animation-delay:-${(i * 0.37) % 1.8}s"></i>`).join("")}</div><h2></h2><small>Tap to skip</small>`;
+  document.body.append(el);
+  let n = 0, timer;
+  const close = () => { clearTimeout(timer); el.remove(); };
+  const next = () => {
+    if (n === frames.length) return close();
+    const h = document.createElement("h2");
+    h.textContent = frames[n++];
+    el.querySelector("h2").replaceWith(h);
+    timer = setTimeout(next, 1800);
+  };
+  el.onclick = close;
+  next();
+  setMode(id);
+  if (!started) $("go").click(); // start the music on the same tap
+}
+$("madeGrid").onclick = (e) => {
+  const t = e.target.closest("[data-mode]");
+  if (t) ACTIVITIES[t.dataset.mode] ? playIntro(t.dataset.mode) : setMode(t.dataset.mode);
+};
 $("genreGrid").onclick = (e) => { const t = e.target.closest("[data-mode]"); if (t) setMode(t.dataset.mode); };
 $("modeTabs").onclick = (e) => { const t = e.target.closest("[data-mode]"); if (t) setMode(t.dataset.mode); };
 
