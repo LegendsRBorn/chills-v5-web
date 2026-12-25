@@ -460,6 +460,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="drawer-btn" id="closeSettingsBtn">Done</button>
     </div>
     <div class="genre-grid" id="genreGrid">
+      <button class="genre-tile" data-mode="djset"><strong>DJ Set</strong><span>A hosted set: shout-outs and teaser transitions</span></button>
       <button class="genre-tile" data-mode="voicebeta"><strong>Voice Beta</strong><span>Sung hooks over lo-fi, synthwave, EDM &amp; hip-hop</span></button>
       <button class="genre-tile active" data-mode="mix"><strong>Auto-Mix</strong><span>Rotates EDM, Hip-Hop, Phonk, Afro, Synthwave &amp; Techno</span></button>
       <button class="genre-tile" data-mode="edm"><strong>EDM Festival</strong><span>Supersaw, Bigroom, Electro, Future Bass</span></button>
@@ -492,6 +493,7 @@ const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 // activity modes rotate through these genres
 const ACTIVITIES = {
+ "djset": { "genres": ["afro", "lift", "edm", "techno"], "frames": [], "a": "#ff2d95", "b": "#00d4ff" },
  "heavy": {
   "genres": ["lift", "phonk", "edm"],
   "frames": [
@@ -649,6 +651,7 @@ const ACTIVITIES = {
 };
 const moodSteps = new Map(); // seedId -> where it sits in a mood's energy order
 const GENRE_NAMES = {
+  djset: "DJ Set",
   heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
   mix: "Auto-Mix",
   mymix: "Built by You",
@@ -1114,7 +1117,10 @@ async function runChunkLoop(gen = trackGen) {
       const nextIdx = loopChunk ? chunkIndex : chunkIndex + 1;
       getOrPrefetchChunk(song.seedId, nextIdx, { autoTrick: false }).catch(() => {});
 
-      await scheduleBuffer(slot, gen);
+      const played = scheduleBuffer(slot, gen);
+      const lastChunk = !loopChunk && chunkIndex >= (trackTotals.get(song.seedId) || Infinity) - 1;
+      if (selectedMode === "djset" && lastChunk) djTease(nextPlayTime, gen).catch(() => {});
+      await played;
       retriedChunk = -1;
       if (gen === trackGen) {
         const total = trackTotals.get(song.seedId);
@@ -1223,6 +1229,7 @@ async function startTrack(manualSkip = false, transitionLabel = "", natural = fa
 
   warmNextTrack(selectedMode);
   if (transitionLabel) showDjStatus(transitionLabel, 1400);
+  if (selectedMode === "djset" && transitionLabel !== "💿 MODE SWITCH") shout();
   renderTrackCard();
   trackEvent("track_play", { seed_id: seedId, genre: song.mode });
   await runChunkLoop(myGen);
@@ -1425,7 +1432,44 @@ $("jsonFileInput").onchange = async (e) => {
   renderSavedDrawer(); e.target.value = "";
 };
 
+// ---- DJ set: the host's voice and the teaser before a switch ----
+// the lines come from the server (djlines.js)
+let djLines = { welcome: ["Welcome to the set."], switch: ["Here we go!"] };
+fetch(`${API_BASE}/api/dj-lines`).then((r) => r.ok && r.json()).then((d) => { if (d) djLines = d; }).catch(() => {});
+const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
+function djSay(text) {
+  if (!window.speechSynthesis) return showDjStatus("This browser can’t speak", 2000);
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.rate = 1.05; voice.pitch = 0.8;
+  const level = (v) => waGain && waGain.gain.setTargetAtTime(v, waCtx.currentTime, 0.08);
+  voice.onend = voice.onerror = () => level(1);
+  speechSynthesis.cancel();
+  level(0.4); // dip the music under the voice
+  speechSynthesis.speak(voice);
+  setTimeout(() => level(1), 8000);
+}
+const shout = () => djSay(pickLine(djLines.switch));
+// chop one beat of the next track over the end of this one, climbing in pitch like a ringtone
+async function djTease(endAt, gen) {
+  const next = await nextTrackPrefetch?.promise;
+  if (!next?.buffer || gen !== trackGen || userQueue.length || playlistQueue) return;
+  const beat = 60 / next.bpm, from = Math.max(0, next.buffer.duration - beat);
+  const length = beat / 2, start = endAt - length * 8;
+  if (start < waCtx.currentTime) return;
+  for (let i = 0; i < 8; i++) {
+    const src = waCtx.createBufferSource(), vol = waCtx.createGain(), band = waCtx.createBiquadFilter();
+    src.buffer = next.buffer;
+    src.playbackRate.value = 1 + i * 0.08;
+    band.type = "highpass"; band.frequency.value = 200 + i * 250;
+    vol.gain.value = 0.35 + i * 0.05;
+    src.connect(band).connect(vol).connect(waGain);
+    src.onended = () => liveSources.delete(src);
+    liveSources.add(src); // so Next and Pause stop it too
+    src.start(start + i * length, from, length * 0.9);
+  }
+}
 function setMode(newMode) {
+  if (newMode === "djset") djSay(pickLine(djLines.welcome)); // phones only allow speech that starts on a tap
   playlistQueue = null; playlistShuffled = false; playlistIndex = 0;
   $("settingsDrawer").classList.remove("open");
   $("madePage").classList.remove("open");
