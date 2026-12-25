@@ -243,6 +243,7 @@ body { background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--a)
 .made-btn strong { font-size: 18px; font-weight: 800; }
 .made-btn span { font-size: 12px; color: #eee9ff; }
 .made-btn i { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #14082b; font-style: normal; font-weight: 800; }
+body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room for the Friends button */
 .made-page { position: fixed; inset: 0; z-index: 60; display: none; overflow-y: auto; padding: max(18px, env(safe-area-inset-top)) 20px 90px;
   background: radial-gradient(circle at 10% 0, #ff2d9588, transparent 55%), radial-gradient(circle at 90% 100%, #00b3ff77, transparent 55%), #0b0618; }
 .made-page.open { display: block; }
@@ -841,7 +842,7 @@ if (pendingSharedSeed) {
 
 function renderTrackCard() {
   syncDjStrip();
-  if (!song) return;
+  if (!song) { $("socialBadge").textContent = djStatusText || "♥ 0 liked"; return; } // show messages before the first play too
   const modeTag = song.mode === "lift" ? "HIP-HOP" : song.mode.toUpperCase();
   const mixTag = !playlistQueue && ACTIVITIES[selectedMode] ? `${GENRE_NAMES[selectedMode].toUpperCase()} · ` : !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "foryou" ? "MY MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
   $("trackLabel").textContent = song.label;
