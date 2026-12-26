@@ -444,7 +444,6 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="genre-tile moment" data-mode="nostalgia" style="--a:#ee6c4d;--b:#a18cd1"><strong>Take Me Back</strong><span>Old summers, old friends, that old feeling</span></button>
       <button class="genre-tile moment" data-mode="heartbreak" style="--a:#8e5572;--b:#4a5a8a"><strong>Still Healing</strong><span>Soft humming for the heavy days (beta)</span></button>
       <button class="genre-tile moment" data-mode="love" style="--a:#ff5c8a;--b:#ffb199"><strong>In Love</strong><span>Warm piano and humming for someone special</span></button>
-      <button class="genre-tile moment" data-mode="raga" style="--a:#c9710f;--b:#7a1f5c"><strong>Raga Evening</strong><span>Sitar, flute, tabla and dholak</span></button>
       <button class="genre-tile moment" data-mode="classical" style="--a:#8a6d3b;--b:#2f3e6b"><strong>Classical (Beta)</strong><span>Violin, cello, piano and a small orchestra</span></button>
       <button class="genre-tile moment" data-mode="party" style="--a:#ff0054;--b:#b517ff"><strong>Tonight’s Yours</strong><span>Pre-game to last song</span></button>
       <h3>Your everyday</h3>
@@ -594,12 +593,6 @@ const ACTIVITIES = {
   "a": "#ff5c8a",
   "b": "#ffb199"
  },
- "raga": {
-  "genres": ["raga"],
-  "frames": ["Close your eyes.", "Let the sitar speak.", "Take your time."],
-  "a": "#c9710f",
-  "b": "#7a1f5c"
- },
  "classical": {
   "genres": ["classical"],
   "frames": ["Take a seat.", "The strings are tuning.", "Let it unfold."],
@@ -674,7 +667,7 @@ const ACTIVITIES = {
 const moodSteps = new Map(); // seedId -> where it sits in a mood's energy order
 const GENRE_NAMES = {
   djset: "DJ Set",
-  heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", love: "In Love", raga: "Raga Evening", classical: "Classical (Beta)", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
+  heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", love: "In Love", classical: "Classical (Beta)", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
   mix: "Auto-Mix",
   mymix: "Built by You",
   foryou: "Your Sound",
@@ -701,7 +694,6 @@ const SYNTH_BY_MODE = {
   voicebeta: "voice",
   heartbreak: "piano",
   love: "piano",
-  raga: "sitar",
   classical: "violin",
   edm: "anthem",
   lift: "brass",
@@ -960,6 +952,18 @@ function getAudioContext() {
   }
   return waCtx;
 }
+
+// iPhones: sound must be switched on during a tap, and the silent switch shouldn't mute music
+if (navigator.audioSession) navigator.audioSession.type = "playback";
+for (const type of ["touchend", "click"]) document.addEventListener(type, () => {
+  const ctx = getAudioContext();
+  if (ctx.state === "running") return;
+  ctx.resume().catch(() => {}); // also covers "interrupted" after a call or app switch
+  const tick = ctx.createBufferSource();
+  tick.buffer = ctx.createBuffer(1, 1, 22050);
+  tick.connect(ctx.destination);
+  tick.start();
+}, true);
 
 function cacheDecodedBuffer(key, buffer) {
   if (decodedBufferCache.has(key)) decodedBufferCache.delete(key);
@@ -1689,7 +1693,7 @@ const GENRE_COLORS = {
   afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], focus: ["#4facfe", "#43e97b"],
   rock: ["#ff512f", "#dd2476"], hardrock: ["#f83600", "#f9d423"], metal: ["#8e9eab", "#ff1744"], country: ["#f7971e", "#ffd200"],
   jazz: ["#f6a365", "#a18cd1"], lofi: ["#a18cd1", "#fbc2eb"], calm: ["#43cea2", "#4aa8ff"], nature: ["#56ab2f", "#a8e063"],
-  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], raga: ["#c9710f", "#7a1f5c"], classical: ["#8a6d3b", "#2f3e6b"]
+  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], classical: ["#8a6d3b", "#2f3e6b"]
 };
 let analyser = null, bins = null, shownMode = "";
 (function draw() {
