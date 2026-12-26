@@ -336,6 +336,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
   <div class="center-meta">
     <div class="social-pill" id="socialBadge">&hearts; 0 liked</div>
     <div class="track-label" id="trackLabel">AUTO-MIX &middot; ALL GENRES</div>
+    <button class="mini-btn" id="seedIdBtn" hidden></button>
     <div class="track-sub" id="trackSub">Tap play &middot; Server-rendered stream</div>
   </div>
 </div>
@@ -882,6 +883,10 @@ function renderTrackCard() {
   const modeTag = song.mode === "lift" ? "HIP-HOP" : song.mode.toUpperCase();
   const mixTag = !playlistQueue && ACTIVITIES[selectedMode] ? `${GENRE_NAMES[selectedMode].toUpperCase()} · ` : !playlistQueue && selectedMode === "mix" ? "MIX · " : !playlistQueue && selectedMode === "foryou" ? "MY MIX · " : !playlistQueue && selectedMode === "mymix" ? "MY MIX · " : "";
   $("trackLabel").textContent = song.label;
+  const idBtn = $("seedIdBtn"), id = song.seedId;
+  idBtn.hidden = false;
+  idBtn.textContent = `Seed ID: ${id} · Copy`;
+  idBtn.onclick = () => navigator.clipboard.writeText(id).then(() => showDjStatus("Seed ID copied", 1500), () => showDjStatus("Couldn’t copy", 1500));
   $("trackSub").textContent = `${mixTag}${modeTag} · ${song.bpm} BPM · Chunk ${chunkIndex}`;
   $("likeBtn").classList.toggle("liked", likedCurrent);
   $("saveBtn").classList.toggle("saved", savedCurrent);
@@ -1528,7 +1533,7 @@ function playNow(item) {
   startTrack(false, "💿 YOUR PICK");
 }
 function trackRow(t, i, buttons, note) {
-  return `<div class="saved-item"><div class="saved-top"><div class="saved-info"><strong>${escHtml(t.label)}</strong><span>${escHtml(note || t.seedId)}</span></div>
+  return `<div class="saved-item"><div class="saved-top"><div class="saved-info"><strong>${escHtml(t.label)}</strong><span>${escHtml(note || `Seed ID: ${t.seedId}`)}</span></div>
     <div class="saved-actions">${buttons.map(([act, text]) => `<button class="mini-btn" data-act="${act}" data-i="${i}">${text}</button>`).join("")}</div></div></div>`;
 }
 const PLAY_ADD = [["play", "Play"], ["add", "+ Queue"]];
@@ -1556,19 +1561,23 @@ $("openSearchBtn").onclick = () => { openFind("search"); $("findInput").focus();
 $("openQueueBtn").onclick = () => openFind("queue");
 $("openHistoryBtn").onclick = () => openFind("history");
 $("closeFindBtn").onclick = () => $("findDrawer").classList.remove("open");
+let findRequest = null;
 $("findInput").oninput = () => {
   clearTimeout(findTimer);
+  findRequest?.abort(); // drop the answer for what was typed before
+  const q = $("findInput").value.trim();
+  if (!q) { findRows = []; return renderFind(); }
   findTimer = setTimeout(async () => {
-    const q = $("findInput").value.trim();
+    findRequest = new AbortController();
     try {
-      const res = await fetch(`${API_BASE}/api/search?q=${encodeURIComponent(q)}`);
+      const res = await fetch(`${API_BASE}/api/search?q=${encodeURIComponent(q)}`, { signal: findRequest.signal });
       if (!res.ok) throw new Error();
       const { tracks } = await res.json();
       if (findView !== "search" || q !== $("findInput").value.trim()) return;
       findRows = tracks; renderFind();
-      if (!tracks.length && q.length > 1) $("findList").textContent = "No matches. Try a genre or vibe.";
-    } catch { $("findList").textContent = "Search is unavailable right now."; }
-  }, 400);
+      if (!tracks.length) $("findList").textContent = "No matches. Try a genre or vibe.";
+    } catch (e) { if (e.name !== "AbortError") $("findList").textContent = "Search is unavailable right now."; }
+  }, 150);
 };
 $("findList").onclick = (e) => {
   const b = e.target.closest("button");
