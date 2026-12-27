@@ -468,9 +468,9 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
     <label>3. Genre <select id="crGenre" class="new-col-input" style="width:100%"></select></label>
     <label><input type="radio" name="crSound" value="mute" checked> Replace the video’s sound</label>
     <label><input type="radio" name="crSound" value="keep"> Keep the voice and sound, music underneath</label>
-    <label><input type="checkbox" id="crSame"> Keep the same song when I make it again</label>
     <button class="drawer-btn primary" id="crMake" style="flex:none;width:100%" disabled>Make my video</button>
     <div id="crStatus" role="status"></div>
+    <button class="drawer-btn" id="crAnother" hidden>&#128260; Try another track</button>
     <video id="crResult" controls playsinline hidden style="width:100%;max-height:40vh;border-radius:14px"></video>
     <a id="crSave" class="drawer-btn" download="chills-video.mp4" hidden style="text-align:center;text-decoration:none">Download video</a>
   </div>
@@ -499,6 +499,8 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="genre-tile" data-mode="hardrock"><strong>Hard Rock</strong><span>Heavy drums, power chords &amp; guitar solos</span></button>
       <button class="genre-tile" data-mode="classical"><strong>Western Classical (Slow)</strong><span>Nocturne, adagio, baroque, harp, chorale</span></button>
       <button class="genre-tile" data-mode="raga"><strong>Indian Classical (Slow)</strong><span>Calm ragas: bansuri, sitar, veena</span></button>
+      <button class="genre-tile" data-mode="classicalfast"><strong>Western Classical (Fast)</strong><span>Vivace strings, toccata, allegro, overture</span></button>
+      <button class="genre-tile" data-mode="ragafast"><strong>Indian Classical (Fast)</strong><span>Quick ragas with tabla up front</span></button>
       <button class="genre-tile" data-mode="hindustani"><strong>North Indian Classical</strong><span>Sitar, shehnai, bansuri and tabla</span></button>
       <button class="genre-tile" data-mode="carnatic"><strong>South Indian Classical</strong><span>Veena, violin, flute and fast rhythms</span></button>
       <button class="genre-tile" data-mode="fusion"><strong>Fusion (Beta)</strong><span>Indian instruments playing with Western ones</span></button>
@@ -692,6 +694,8 @@ const GENRE_NAMES = {
   raga: "Indian Classical (Slow)",
   hindustani: "North Indian Classical",
   carnatic: "South Indian Classical",
+  classicalfast: "Western Classical (Fast)",
+  ragafast: "Indian Classical (Fast)",
   fusion: "Fusion (Beta)",
   mymix: "Built by You",
   foryou: "Your Sound",
@@ -723,6 +727,8 @@ const SYNTH_BY_MODE = {
   fusion: "sangam",
   hindustani: "sitar",
   carnatic: "veena",
+  classicalfast: "violin",
+  ragafast: "sitar",
   edm: "anthem",
   lift: "brass",
   phonk: "phonkCow",
@@ -1721,7 +1727,7 @@ const GENRE_COLORS = {
   afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], focus: ["#4facfe", "#43e97b"],
   rock: ["#ff512f", "#dd2476"], hardrock: ["#f83600", "#f9d423"], metal: ["#8e9eab", "#ff1744"], country: ["#f7971e", "#ffd200"],
   jazz: ["#f6a365", "#a18cd1"], lofi: ["#a18cd1", "#fbc2eb"], calm: ["#43cea2", "#4aa8ff"], nature: ["#56ab2f", "#a8e063"],
-  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], classical: ["#8a6d3b", "#2f3e6b"], raga: ["#c9710f", "#7a1f5c"], fusion: ["#ff8a00", "#7b2cff"], hindustani: ["#ff9933", "#dd2476"], carnatic: ["#00a86b", "#ffd200"]
+  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], classical: ["#8a6d3b", "#2f3e6b"], raga: ["#c9710f", "#7a1f5c"], fusion: ["#ff8a00", "#7b2cff"], hindustani: ["#ff9933", "#dd2476"], carnatic: ["#00a86b", "#ffd200"], classicalfast: ["#b8860b", "#7b2cff"], ragafast: ["#ff5722", "#7a1f5c"]
 };
 let analyser = null, bins = null, shownMode = "";
 (function draw() {
@@ -1781,7 +1787,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
       <button class="mini-btn" data-i="${i}" data-step="-0.5">&minus;0.5</button><button class="mini-btn" data-i="${i}" data-step="0.5">+0.5</button>
       <button class="mini-btn" data-i="${i}" aria-label="Remove">&times;</button></div>`).join("");
     $("crMark").disabled = !file;
-    $("crMake").disabled = !file || !marks.length || making;
+    $("crMake").disabled = $("crAnother").disabled = !file || !marks.length || making;
   };
   $("openCreatorBtn").onclick = () => { if (playing) $("go").click(); $("creatorPage").classList.add("open"); };
   $("crClose").onclick = () => { video.pause(); result.pause(); $("creatorPage").classList.remove("open"); };
@@ -1789,7 +1795,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   $("crFile").onchange = (e) => {
     file = e.target.files[0] || null;
     marks = []; seed = "";
-    result.hidden = $("crSave").hidden = true;
+    result.hidden = $("crSave").hidden = $("crAnother").hidden = true;
     $("crStatus").textContent = "";
     if (video.src) URL.revokeObjectURL(video.src);
     video.hidden = !file;
@@ -1817,11 +1823,12 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
     show();
   };
   $("crGenre").onchange = () => { seed = ""; };
+  $("crAnother").onclick = () => { if (!making) { seed = ""; $("crMake").click(); } };
   $("crMake").onclick = async () => {
     making = true; show(); video.pause();
     $("crStatus").textContent = "Making your video… this can take a few minutes. Keep this page open.";
     const q = new URLSearchParams({ genre: $("crGenre").value, drops: marks.join(","), original: document.querySelector("input[name=crSound]:checked").value });
-    if ($("crSame").checked && seed) q.set("seed", seed);
+    if (seed) q.set("seed", seed); // same song unless another was asked for
     const sent = file;
     try {
       const res = await fetch(`${API_BASE}/api/creator/render?${q}`, { method: "POST", headers: { "Content-Type": sent.type || "video/mp4" }, body: sent });
@@ -1832,7 +1839,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       resultUrl = URL.createObjectURL(blob);
       result.src = $("crSave").href = resultUrl;
-      result.hidden = $("crSave").hidden = false;
+      result.hidden = $("crSave").hidden = $("crAnother").hidden = false;
       $("crStatus").textContent = "Done. Press play to check the drops.";
       trackEvent("creator_render", { genre: q.get("genre") });
     } catch (err) {
