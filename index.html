@@ -305,6 +305,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
   <button class="made-btn" id="openDiscoverBtn"><div><strong>Discover</strong><span>30 seconds of the best part. Swipe for more.</span></div><i aria-hidden="true">&#9654;</i></button>
 
   </div>
+  <button class="saved-pill-btn" id="openCreatorBtn" style="width:100%;justify-content:center">&#127916; For creators: score your video</button>
   <div class="find-row">
     <button class="saved-pill-btn" id="openSearchBtn">&#128269; Search tracks or seed ID</button>
     <button class="saved-pill-btn" id="openQueueBtn">Queue</button>
@@ -452,6 +453,26 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="genre-tile moment" data-mode="rainy" style="--a:#4b6cb7;--b:#6a8caf"><strong>Rain on the Window</strong><span>Chai, blanket, grey skies</span></button>
       <button class="genre-tile moment" data-mode="sleep" style="--a:#1a2a6c;--b:#4b3f8f"><strong>Drift Off</strong><span>Lights out, breathing slows</span></button>
     </div>
+  </div>
+</div>
+
+<div class="made-page" id="creatorPage" style="touch-action:pan-y">
+  <div class="made-inner" style="gap:12px">
+    <button class="drawer-btn" id="crClose">&larr; Back</button>
+    <h2 style="margin:6px 0">Score your video</h2>
+    <label>1. Choose a video (MP4, up to 3 minutes and 100 MB)<br><input type="file" id="crFile" accept="video/*"></label>
+    <video id="crVideo" controls playsinline hidden style="width:100%;max-height:40vh;border-radius:14px"></video>
+    <div>2. Play it and tap the button at each important moment</div>
+    <button class="drawer-btn primary" id="crMark" style="flex:none;width:100%" disabled>&#9733; Drop here</button>
+    <div id="crMarks" style="display:flex;flex-direction:column;gap:6px"></div>
+    <label>3. Genre <select id="crGenre" class="new-col-input" style="width:100%"></select></label>
+    <label><input type="radio" name="crSound" value="mute" checked> Replace the video’s sound</label>
+    <label><input type="radio" name="crSound" value="keep"> Keep the voice and sound, music underneath</label>
+    <label><input type="checkbox" id="crSame"> Keep the same song when I make it again</label>
+    <button class="drawer-btn primary" id="crMake" style="flex:none;width:100%" disabled>Make my video</button>
+    <div id="crStatus" role="status"></div>
+    <video id="crResult" controls playsinline hidden style="width:100%;max-height:40vh;border-radius:14px"></video>
+    <a id="crSave" class="drawer-btn" download="chills-video.mp4" hidden style="text-align:center;text-decoration:none">Download video</a>
   </div>
 </div>
 
@@ -1746,6 +1767,79 @@ $("headerAuthBtn").onclick = async () => {
   }
 };
 $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
+</script>
+
+<script>
+// ---- For creators: mark moments on a video and get it back with drops there ----
+(() => {
+  const video = $("crVideo"), result = $("crResult");
+  let file = null, marks = [], seed = "", making = false, resultUrl = "";
+  $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love"].includes(g))
+    .map((g) => `<option value="${g}" style="color:#000">${escHtml(GENRE_NAMES[g])}</option>`).join("");
+  const show = () => {
+    $("crMarks").innerHTML = marks.map((t, i) => `<div class="saved-actions"><strong style="flex:1">Drop at ${t.toFixed(1)} s</strong>
+      <button class="mini-btn" data-i="${i}" data-step="-0.5">&minus;0.5</button><button class="mini-btn" data-i="${i}" data-step="0.5">+0.5</button>
+      <button class="mini-btn" data-i="${i}" aria-label="Remove">&times;</button></div>`).join("");
+    $("crMark").disabled = !file;
+    $("crMake").disabled = !file || !marks.length || making;
+  };
+  $("openCreatorBtn").onclick = () => { if (playing) $("go").click(); $("creatorPage").classList.add("open"); };
+  $("crClose").onclick = () => { video.pause(); result.pause(); $("creatorPage").classList.remove("open"); };
+  $("creatorPage").onkeydown = (e) => e.stopPropagation(); // keep Space from starting the music player
+  $("crFile").onchange = (e) => {
+    file = e.target.files[0] || null;
+    marks = []; seed = "";
+    result.hidden = $("crSave").hidden = true;
+    $("crStatus").textContent = "";
+    if (video.src) URL.revokeObjectURL(video.src);
+    video.hidden = !file;
+    if (file) video.src = URL.createObjectURL(file);
+    if (file && file.size > 100 * 1024 * 1024) { file = null; $("crStatus").textContent = "That video is over 100 MB."; }
+    show();
+  };
+  $("crMark").onclick = () => {
+    const t = Math.max(0.5, Math.round(video.currentTime * 10) / 10);
+    if (t > video.duration - 0.5) $("crStatus").textContent = "That’s too close to the end.";
+    else if (marks.length >= 20 || marks.some((m) => Math.abs(m - t) < 2)) $("crStatus").textContent = "Leave 2 seconds between drops (20 at most).";
+    else { marks = [...marks, t].sort((a, b) => a - b); $("crStatus").textContent = ""; }
+    show();
+  };
+  $("crMarks").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const i = Number(b.dataset.i);
+    if (!b.dataset.step) marks.splice(i, 1);
+    else {
+      const t = Math.min(video.duration - 0.5, Math.max(0.5, marks[i] + Number(b.dataset.step)));
+      if (!marks.some((m, j) => j !== i && Math.abs(m - t) < 2)) marks[i] = t;
+      video.currentTime = marks[i];
+    }
+    show();
+  };
+  $("crGenre").onchange = () => { seed = ""; };
+  $("crMake").onclick = async () => {
+    making = true; show(); video.pause();
+    $("crStatus").textContent = "Making your video… this can take a few minutes. Keep this page open.";
+    const q = new URLSearchParams({ genre: $("crGenre").value, drops: marks.join(","), original: document.querySelector("input[name=crSound]:checked").value });
+    if ($("crSame").checked && seed) q.set("seed", seed);
+    const sent = file;
+    try {
+      const res = await fetch(`${API_BASE}/api/creator/render?${q}`, { method: "POST", headers: { "Content-Type": sent.type || "video/mp4" }, body: sent });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `The server couldn’t do it (HTTP ${res.status})`);
+      const blob = await res.blob();
+      if (sent !== file) return; // a different video was chosen meanwhile
+      seed = res.headers.get("X-Seed-Id") || "";
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+      resultUrl = URL.createObjectURL(blob);
+      result.src = $("crSave").href = resultUrl;
+      result.hidden = $("crSave").hidden = false;
+      $("crStatus").textContent = "Done. Press play to check the drops.";
+      trackEvent("creator_render", { genre: q.get("genre") });
+    } catch (err) {
+      $("crStatus").textContent = err.name === "TypeError" ? "Lost the connection to the server. It may have run out of memory or restarted." : err.message;
+    } finally { making = false; show(); }
+  };
+})();
 </script>
 
 <script type="module">
