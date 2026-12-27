@@ -476,8 +476,10 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="genre-tile" data-mode="rock"><strong>Soft Rock</strong><span>Electric guitars, punchy room kicks &amp; snares</span></button>
       <button class="genre-tile" data-mode="metal"><strong>Metal</strong><span>High-gain riffs, fast double-kick &amp; crisp hats</span></button>
       <button class="genre-tile" data-mode="hardrock"><strong>Hard Rock</strong><span>Heavy drums, power chords &amp; guitar solos</span></button>
-      <button class="genre-tile" data-mode="classical"><strong>Western Classical (Beta)</strong><span>Violin, cello, piano and a small orchestra</span></button>
-      <button class="genre-tile" data-mode="raga"><strong>Indian Classical (Beta)</strong><span>Bansuri, veena, harmonium and tabla</span></button>
+      <button class="genre-tile" data-mode="classical"><strong>Western Classical (Slow)</strong><span>Nocturne, adagio, baroque, harp, chorale</span></button>
+      <button class="genre-tile" data-mode="raga"><strong>Indian Classical (Slow)</strong><span>Calm ragas: bansuri, sitar, veena</span></button>
+      <button class="genre-tile" data-mode="hindustani"><strong>North Indian Classical</strong><span>Sitar, shehnai, bansuri and tabla</span></button>
+      <button class="genre-tile" data-mode="carnatic"><strong>South Indian Classical</strong><span>Veena, violin, flute and fast rhythms</span></button>
       <button class="genre-tile" data-mode="fusion"><strong>Fusion (Beta)</strong><span>Indian instruments playing with Western ones</span></button>
       <button class="genre-tile" data-mode="country"><strong>Country</strong><span>Acoustic arpeggios, shakers &amp; open grooves</span></button>
       <button class="genre-tile" data-mode="jazz"><strong>Jazz</strong><span>Swung grooves, warm voicings &amp; brushed hats</span></button>
@@ -665,8 +667,10 @@ const GENRE_NAMES = {
   djset: "DJ Set",
   heavy: "Heavy Lift Sesh", sweat: "Sweat It Out", miles: "Chasing Miles", nightdrive: "Midnight Drive", roadtrip: "Windows Down", commute: "My Own Movie", threeam: "3 AM Thoughts", nostalgia: "Take Me Back", heartbreak: "Still Healing", love: "In Love", party: "Tonight’s Yours", morning: "Slow Sunrise", locked: "Locked In", kitchen: "Kitchen Dance Floor", rainy: "Rain on the Window", sleep: "Drift Off",
   mix: "Auto-Mix",
-  classical: "Western Classical (Beta)",
-  raga: "Indian Classical (Beta)",
+  classical: "Western Classical (Slow)",
+  raga: "Indian Classical (Slow)",
+  hindustani: "North Indian Classical",
+  carnatic: "South Indian Classical",
   fusion: "Fusion (Beta)",
   mymix: "Built by You",
   foryou: "Your Sound",
@@ -696,6 +700,8 @@ const SYNTH_BY_MODE = {
   classical: "violin",
   raga: "bansuri",
   fusion: "sangam",
+  hindustani: "sitar",
+  carnatic: "veena",
   edm: "anthem",
   lift: "brass",
   phonk: "phonkCow",
@@ -1694,7 +1700,7 @@ const GENRE_COLORS = {
   afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], focus: ["#4facfe", "#43e97b"],
   rock: ["#ff512f", "#dd2476"], hardrock: ["#f83600", "#f9d423"], metal: ["#8e9eab", "#ff1744"], country: ["#f7971e", "#ffd200"],
   jazz: ["#f6a365", "#a18cd1"], lofi: ["#a18cd1", "#fbc2eb"], calm: ["#43cea2", "#4aa8ff"], nature: ["#56ab2f", "#a8e063"],
-  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], classical: ["#8a6d3b", "#2f3e6b"], raga: ["#c9710f", "#7a1f5c"], fusion: ["#ff8a00", "#7b2cff"]
+  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], classical: ["#8a6d3b", "#2f3e6b"], raga: ["#c9710f", "#7a1f5c"], fusion: ["#ff8a00", "#7b2cff"], hindustani: ["#ff9933", "#dd2476"], carnatic: ["#00a86b", "#ffd200"]
 };
 let analyser = null, bins = null, shownMode = "";
 (function draw() {
