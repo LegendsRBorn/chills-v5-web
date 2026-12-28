@@ -1974,7 +1974,7 @@ addEventListener("load", () => {
 <style>
 /* phones: tighter spacing, and the page scrolls if it still doesn't fit */
 @media (max-width: 640px) {
-  body { overflow-y: auto; touch-action: pan-y; justify-content: flex-start; padding-left: 14px; padding-right: 14px; gap: 10px; }
+  body { justify-content: flex-start; padding-left: 14px; padding-right: 14px; gap: 10px; }
   .top, .controls, .center-stage { flex-shrink: 0; }
   .top { gap: 7px; }
   .center-stage { flex: 1 0 auto; min-height: 0; margin: 0; gap: 8px; }
@@ -1988,6 +1988,8 @@ addEventListener("load", () => {
 .g-chips button { border: 1px solid #ffffff22; background: #ffffff0d; color: #fff; border-radius: 14px; padding: 12px 6px; font-size: 12px; cursor: pointer; }
 .g-chips button.on { background: linear-gradient(135deg, #ff2d95, #7b2ff7); border-color: transparent; font-weight: 700; }
 .tu-ring { position: fixed; z-index: 200; border: 3px solid #fff; border-radius: 16px; box-shadow: 0 0 0 9999px #000b; transition: all .6s ease; pointer-events: none; }
+html, body { overflow-y: auto; }
+body { touch-action: pan-y; justify-content: safe space-between; }
 .tu-shade { position: fixed; inset: 0; z-index: 199; }
 .tu-card { position: fixed; z-index: 201; left: 14px; right: 14px; max-width: 420px; margin: auto; background: #1b1233; color: #fff; border-radius: 18px; padding: 14px 16px; }
 .tu-card p { margin: 6px 0 10px; font-size: 14px; }
@@ -2031,13 +2033,13 @@ addEventListener("load", () => {
     shade.className = "tu-shade"; ring.className = "tu-ring"; card.className = "tu-card";
     document.body.append(shade, ring, card);
     let i = 0, timer;
-    const end = () => { clearTimeout(timer); shade.remove(); ring.remove(); card.remove(); open = null; try { localStorage.setItem("chillsTour_" + key, "1"); } catch {} };
+    const end = () => { clearTimeout(timer); shade.remove(); ring.remove(); card.remove(); open = null; scrollTo(0, 0); document.body.scrollTop = 0; try { localStorage.setItem("chillsTour_" + key, "1"); } catch {} };
     const show = () => {
       clearTimeout(timer);
       while (i < steps.length && !document.querySelector(steps[i][0])?.getClientRects().length) i++;
       if (i >= steps.length) return end();
       const el = document.querySelector(steps[i][0]);
-      el.scrollIntoView({ block: "center" });
+      el.scrollIntoView({ block: "nearest" });
       const r = el.getBoundingClientRect();
       Object.assign(ring.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
       card.style.top = card.style.bottom = "";
