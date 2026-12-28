@@ -1947,5 +1947,19 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   tracker.src = `${API_BASE}/tracker.js`;
   document.body.append(tracker);
 </script>
+<script>
+// after a reload, reopen the page or panel you were on (remembered per tab)
+addEventListener("load", () => {
+  const el = (id) => document.getElementById(id);
+  const openers = { madePage: "openMadeBtn", creatorPage: "openCreatorBtn", Search: "openSearchBtn", "Up next": "openQueueBtn", History: "openHistoryBtn" };
+  const isOpen = (id) => el(id)?.classList.contains("open");
+  try { el(openers[sessionStorage.getItem("page")])?.click(); } catch {}
+  const watch = new MutationObserver(() => {
+    const page = ["creatorPage", "madePage"].find(isOpen) || (isOpen("findDrawer") ? el("findTitle").textContent : "");
+    try { sessionStorage.setItem("page", page); } catch {}
+  });
+  ["madePage", "creatorPage", "findDrawer"].forEach((id) => el(id) && watch.observe(el(id), { attributes: true, attributeFilter: ["class"] }));
+});
+</script>
 </body>
 </html>
