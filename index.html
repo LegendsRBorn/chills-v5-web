@@ -503,6 +503,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="genre-tile" data-mode="phonk"><strong>Phonk</strong><span>Tuned cowbell melodies, dark 808s &amp; Phrygian grit</span></button>
       <button class="genre-tile" data-mode="afro"><strong>Afro &amp; Amapiano</strong><span>Syncopated congas, bongos, clave &amp; log-drum bounces</span></button>
       <button class="genre-tile" data-mode="synthwave"><strong>Synthwave</strong><span>80s analog bass, chorus brass, gated snares &amp; toms</span></button>
+      <button class="genre-tile" data-mode="trance"><strong>Trance</strong><span>Big build-ups, breakdowns &amp; euphoric drops</span></button>
       <button class="genre-tile" data-mode="techno"><strong>Techno</strong><span>Driving 4/4 kick, offbeat rides &amp; hypnotic arps</span></button>
       <button class="genre-tile" data-mode="focus"><strong>Deep Focus</strong><span>Warm felt piano &amp; smooth grooves</span></button>
       <button class="genre-tile" data-mode="rock"><strong>Soft Rock</strong><span>Electric guitars, punchy room kicks &amp; snares</span></button>
@@ -717,6 +718,7 @@ const GENRE_NAMES = {
   afro: "Afro & Amapiano",
   synthwave: "Synthwave",
   techno: "Techno",
+  trance: "Trance",
   focus: "Deep Focus",
   rock: "Soft Rock",
   hardrock: "Hard Rock",
@@ -746,6 +748,7 @@ const SYNTH_BY_MODE = {
   afro: "afroLog",
   synthwave: "retroWave",
   techno: "melTechno",
+  trance: "anthem",
   focus: "felt",
   rock: "rockLead",
   hardrock: "rockLead",
@@ -1735,7 +1738,7 @@ addEventListener("keydown", (e) => {
 
 const GENRE_COLORS = {
   edm: ["#ff2d95", "#7b2cff"], lift: ["#ffb000", "#ff3d3d"], oldschool: ["#ffd23f", "#ee6c4d"], phonk: ["#b517ff", "#ff0054"],
-  afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], focus: ["#4facfe", "#43e97b"],
+  afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], trance: ["#00e5ff", "#8a2be2"], focus: ["#4facfe", "#43e97b"],
   rock: ["#ff512f", "#dd2476"], hardrock: ["#f83600", "#f9d423"], metal: ["#8e9eab", "#ff1744"], country: ["#f7971e", "#ffd200"],
   jazz: ["#f6a365", "#a18cd1"], lofi: ["#a18cd1", "#fbc2eb"], calm: ["#43cea2", "#4aa8ff"], nature: ["#56ab2f", "#a8e063"],
   spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], classical: ["#8a6d3b", "#2f3e6b"], raga: ["#c9710f", "#7a1f5c"], fusion: ["#ff8a00", "#7b2cff"], hindustani: ["#ff9933", "#dd2476"], carnatic: ["#00a86b", "#ffd200"], classicalfast: ["#b8860b", "#7b2cff"], ragafast: ["#ff5722", "#7a1f5c"]
