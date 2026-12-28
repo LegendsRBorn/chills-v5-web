@@ -1971,5 +1971,94 @@ addEventListener("load", () => {
   ["madePage", "creatorPage", "findDrawer"].forEach((id) => el(id) && watch.observe(el(id), { attributes: true, attributeFilter: ["class"] }));
 });
 </script>
+<style>
+/* phones: tighter spacing, and the page scrolls if it still doesn't fit */
+@media (max-width: 640px) {
+  body { overflow-y: auto; touch-action: pan-y; justify-content: flex-start; padding-left: 14px; padding-right: 14px; gap: 10px; }
+  .top, .controls, .center-stage { flex-shrink: 0; }
+  .top { gap: 7px; }
+  .center-stage { flex: 1 0 auto; min-height: 0; margin: 0; gap: 8px; }
+  .center-stage canvas { max-height: 70px; }
+  .track-label { font-size: clamp(20px, 6.5vw, 28px); margin: 4px 0; }
+  .controls { gap: 9px; }
+  .footer-links { flex-wrap: wrap; justify-content: center; }
+}
+#crGenre { display: none; }
+.g-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-top: 8px; }
+.g-chips button { border: 1px solid #ffffff22; background: #ffffff0d; color: #fff; border-radius: 14px; padding: 12px 6px; font-size: 12px; cursor: pointer; }
+.g-chips button.on { background: linear-gradient(135deg, #ff2d95, #7b2ff7); border-color: transparent; font-weight: 700; }
+.tu-ring { position: fixed; z-index: 200; border: 3px solid #fff; border-radius: 16px; box-shadow: 0 0 0 9999px #000b; transition: all .6s ease; pointer-events: none; }
+.tu-shade { position: fixed; inset: 0; z-index: 199; }
+.tu-card { position: fixed; z-index: 201; left: 14px; right: 14px; max-width: 420px; margin: auto; background: #1b1233; color: #fff; border-radius: 18px; padding: 14px 16px; }
+.tu-card p { margin: 6px 0 10px; font-size: 14px; }
+.tu-bar { height: 3px; background: #ff2d95; animation: tu 4s linear forwards; }
+@keyframes tu { from { width: 0 } to { width: 100% } }
+.tu-card button { border: 0; border-radius: 999px; padding: 8px 14px; margin-right: 8px; cursor: pointer; }
+.tu-help { position: fixed; z-index: 70; left: 12px; bottom: 16px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff; color: #111; font-weight: 800; cursor: pointer; }
+</style>
+<script>
+(() => {
+  const $id = (id) => document.getElementById(id);
+  // genre chips in place of the white drop-down list
+  const select = $id("crGenre");
+  if (select) {
+    const chips = document.createElement("div");
+    chips.className = "g-chips";
+    select.after(chips);
+    const draw = () => chips.replaceChildren(...[...select.options].map((o) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = o.textContent;
+      b.className = o.value === select.value ? "on" : "";
+      b.onclick = (e) => { e.preventDefault(); select.value = o.value; select.dispatchEvent(new Event("change")); draw(); };
+      return b;
+    }));
+    new MutationObserver(draw).observe(select, { childList: true });
+    draw();
+  }
+
+  // TOURS: add a step here whenever a feature is added
+  const TOURS = {
+    home: [["#go", "Press play. Your music is made live."], ["#next", "Skip to a fresh track."], ["#openMadeBtn", "Made for you: moods, sessions and your own blend."], ["#openSearchBtn", "Find tracks by vibe, genre or seed ID."], ["#openCreatorBtn", "Creators: put music on your video."], ["#likeBtn", "Heart, save, loop or share a track."], ["#djStrip", "DJ effects: echo, stutter and EQ."]],
+    madePage: [["#closeMadeBtn", "Back takes you home."], ["#myMixTile", "Built by You: tick genres, then play your blend."]],
+    creatorPage: [["label[for=crFile]", "First, choose your video."], ["#crMark", "Play it and tap where the drop should hit."], [".g-chips", "Pick a genre."], ["#crMake", "Make your video, then download it."]]
+  };
+  let open = null;
+  const seen = (k) => { try { return localStorage.getItem("chillsTour_" + k); } catch { return "1"; } };
+  function tour(key) {
+    if (open) return;
+    const steps = TOURS[key];
+    const shade = document.createElement("div"), ring = document.createElement("div"), card = document.createElement("div");
+    shade.className = "tu-shade"; ring.className = "tu-ring"; card.className = "tu-card";
+    document.body.append(shade, ring, card);
+    let i = 0, timer;
+    const end = () => { clearTimeout(timer); shade.remove(); ring.remove(); card.remove(); open = null; try { localStorage.setItem("chillsTour_" + key, "1"); } catch {} };
+    const show = () => {
+      clearTimeout(timer);
+      while (i < steps.length && !document.querySelector(steps[i][0])?.getClientRects().length) i++;
+      if (i >= steps.length) return end();
+      const el = document.querySelector(steps[i][0]);
+      el.scrollIntoView({ block: "center" });
+      const r = el.getBoundingClientRect();
+      Object.assign(ring.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
+      card.style.top = card.style.bottom = "";
+      card.style[r.top + r.height / 2 < innerHeight / 2 ? "bottom" : "top"] = "24px";
+      card.innerHTML = `<div class="tu-bar"></div><p>${steps[i][1]}</p><button>Next</button><button>Skip</button>`;
+      const [next, skip] = card.querySelectorAll("button");
+      next.onclick = () => { i++; show(); };
+      skip.onclick = end;
+      timer = setTimeout(next.onclick, 4000);
+    };
+    open = key; show();
+  }
+  const current = () => ["creatorPage", "madePage"].find((id) => $id(id)?.classList.contains("open")) || "home";
+  const help = document.createElement("button");
+  help.className = "tu-help"; help.textContent = "?"; help.setAttribute("aria-label", "Show tutorial");
+  help.onclick = () => tour(current());
+  document.body.append(help);
+  const auto = () => setTimeout(() => { const k = current(); if (!seen(k)) tour(k); }, 600);
+  ["madePage", "creatorPage"].forEach((id) => $id(id) && new MutationObserver(auto).observe($id(id), { attributes: true, attributeFilter: ["class"] }));
+  addEventListener("load", auto);
+})();
+</script>
 </body>
 </html>
