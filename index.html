@@ -1560,10 +1560,20 @@ function setMode(newMode) {
   $("settingsDrawer").classList.remove("open");
   $("madePage").classList.remove("open");
   selectedMode = newMode; syncModeButtons();
+  try { localStorage.setItem("chillsLastMode", newMode); } catch {}
   warmNextTrack(newMode);
   if (started) startTrack(true, "💿 MODE SWITCH");
   else {
     $("trackLabel").textContent = newMode === "mix" ? "AUTO-MIX · ALL GENRES" : `${GENRE_NAMES[newMode].toUpperCase()} READY`;
+  }
+}
+// after a reload, keep the genre or mix you had picked
+if (!pendingSharedSeed) {
+  let saved = null;
+  try { saved = localStorage.getItem("chillsLastMode"); } catch {}
+  if (saved && saved !== "mix" && GENRE_NAMES[saved] && (saved !== "mymix" || myMix.genres.length)) {
+    selectedMode = saved; syncModeButtons();
+    $("trackLabel").textContent = `${GENRE_NAMES[saved].toUpperCase()} READY`;
   }
 }
 $("myMixList").innerHTML = Object.entries(GENRE_NAMES)
