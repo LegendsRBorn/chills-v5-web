@@ -1809,12 +1809,17 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   const video = $("crVideo"), result = $("crResult");
   let file = null, marks = [], seed = "", making = false, resultUrl = "";
   $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love"].includes(g))
-    .map((g) => `<option value="${g}">${escHtml(GENRE_NAMES[g])}</option>`).join("");
+    .map((g) => `<option value="${g}">${escHtml(GENRE_NAMES[g])}</option>`).join("")
+    // film scoring: creators only, so it stays out of the player's genre lists
+    + [["romance", "Romantic scene"], ["action", "Action scene"], ["suspense", "Suspense"], ["comedy", "Comedy"]]
+      .map(([id, label]) => `<option value="cine-${id}">${label}</option>`).join("");
+  const cine = () => $("crGenre").value.startsWith("cine-");
   const show = () => {
-    $("crMarks").innerHTML = marks.map((t, i) => `<div class="saved-actions"><strong style="flex:1">Drop at ${t.toFixed(1)} s</strong>
+    $("crMarks").innerHTML = marks.map((t, i) => `<div class="saved-actions"><strong style="flex:1">${cine() ? "Moment" : "Drop"} at ${t.toFixed(1)} s</strong>
       <button class="mini-btn" data-i="${i}" data-step="-0.5">&minus;0.5</button><button class="mini-btn" data-i="${i}" data-step="0.5">+0.5</button>
       <button class="mini-btn" data-i="${i}" aria-label="Remove">&times;</button></div>`).join("");
     $("crMark").disabled = !file;
+    $("crMark").textContent = cine() ? "\u2605 The moment is here" : "\u2605 Drop here";
     $("crMake").disabled = $("crAnother").disabled = !file || !marks.length || making;
   };
   $("openCreatorBtn").onclick = () => { if (playing) $("go").click(); $("creatorPage").classList.add("open"); };
@@ -1835,7 +1840,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   $("crMark").onclick = () => {
     const t = Math.max(0.5, Math.round(video.currentTime * 10) / 10);
     if (t > video.duration - 0.5) $("crStatus").textContent = "That’s too close to the end.";
-    else if (marks.length >= 20 || marks.some((m) => Math.abs(m - t) < 1)) $("crStatus").textContent = "Leave 1 second between moments (20 at most).";
+    else if (marks.length >= 20 || marks.some((m) => Math.abs(m - t) < (cine() ? 4 : 1))) $("crStatus").textContent = `Leave ${cine() ? 4 : 1} seconds between moments (20 at most).`;
     else { marks = [...marks, t].sort((a, b) => a - b); $("crStatus").textContent = ""; }
     show();
   };
@@ -1853,7 +1858,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   };
   $("crVoice").oninput = () => { $("crVoiceText").textContent = `${$("crVoice").value}%`; };
   document.querySelectorAll("input[name=crSound]").forEach((r) => { r.onchange = () => { $("crVoiceRow").hidden = r.value !== "keep"; }; });
-  $("crGenre").onchange = () => { seed = ""; };
+  $("crGenre").onchange = () => { seed = ""; show(); };
   $("crAnother").onclick = () => { if (!making) { seed = ""; $("crMake").click(); } };
   $("crMake").onclick = async () => {
     making = true; show(); video.pause();
@@ -1873,7 +1878,8 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
       result.src = $("crSave").href = resultUrl;
       result.hidden = $("crSave").hidden = $("crAnother").hidden = false;
       const slows = res.headers.get("X-Slows");
-      $("crStatus").textContent = slows ? `Done. Too close for a full drop, so the music slows at ${slows.split(",").join(" s, ")} s.` : "Done. Press play to check the drops.";
+      const skipped = cine() ? marks.length - (res.headers.get("X-Drops") || "").split(",").filter(Boolean).length : 0;
+      $("crStatus").textContent = slows ? `Done. Too close for a full drop, so the music slows at ${slows.split(",").join(" s, ")} s.` : skipped > 0 ? `Done. ${skipped} moment(s) were skipped: leave 4 seconds between them.` : `Done. Press play to check the ${cine() ? "moments" : "drops"}.`;
       trackEvent("creator_render", { genre: q.get("genre") });
     } catch (err) {
       $("crStatus").textContent = err.name === "TypeError" ? "Lost the connection to the server. It may have run out of memory or restarted." : err.message;
@@ -2011,12 +2017,16 @@ body { touch-action: pan-y; justify-content: safe space-between; }
     const chips = document.createElement("div");
     chips.className = "g-chips";
     select.after(chips);
-    const draw = () => chips.replaceChildren(...[...select.options].map((o) => {
+    const draw = () => chips.replaceChildren(...[...select.options].flatMap((o) => {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = o.textContent;
       b.className = o.value === select.value ? "on" : "";
       b.onclick = (e) => { e.preventDefault(); select.value = o.value; select.dispatchEvent(new Event("change")); draw(); };
-      return b;
+      if (o.value !== "cine-romance") return [b];
+      const head = document.createElement("strong");
+      head.textContent = "Cinematic: film scenes";
+      head.style.cssText = "grid-column:1/-1;margin-top:10px";
+      return [head, b];
     }));
     new MutationObserver(draw).observe(select, { childList: true });
     draw();
