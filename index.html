@@ -535,7 +535,7 @@ const COLS_KEY  = "chills_saved_collections";
 const MIX_POOL  = ["edm", "lift", "phonk", "afro", "synthwave", "techno"];
 // activity modes rotate through these genres
 const ACTIVITIES = {
- "djset": { "genres": ["afro", "lift", "edm", "techno"], "frames": [], "a": "#ff2d95", "b": "#00d4ff" },
+ "djset": { "genres": ["afro", "lift", "edm", "techno", "trance"], "frames": [], "a": "#ff2d95", "b": "#00d4ff" },
  "heavy": {
   "genres": ["lift", "phonk", "edm"],
   "frames": [
@@ -898,6 +898,8 @@ function resolveNextMode(seedStr) {
     if (mixStep >= mixOrder.length) { mixOrder = shuffleArray(MIX_POOL); mixStep = 0; }
     return mixOrder[mixStep++];
   }
+  // party sessions swap between their own songs and trance
+  if (selectedMode === "party" || selectedMode === "sweat") return /^trance/i.test(song?.seedId || "") ? selectedMode : "trance";
   const list = ACTIVITIES[selectedMode]?.genres;
   if (list) {
     // each track steps up in energy, then stays at the top
@@ -2023,7 +2025,7 @@ body { touch-action: pan-y; justify-content: safe space-between; }
   // TOURS: add a step here whenever a feature is added
   const TOURS = {
     home: [["#go", "Press play. Your music is made live."], ["#next", "Skip to a fresh track."], ["#openMadeBtn", "Made for you: moods, sessions and your own blend."], ["#openSearchBtn", "Find tracks by vibe, genre or seed ID."], ["#openCreatorBtn", "Creators: put music on your video."], ["#likeBtn", "Heart, save, loop or share a track."], ["#djStrip", "DJ effects: echo, stutter and EQ."]],
-    madePage: [["#closeMadeBtn", "Back takes you home."], ["[data-mode=heavy]", "Every mood and session writes its own songs, each with its own name."], ["#myMixTile", "Built by You: tick genres, then play your blend."]],
+    madePage: [["#closeMadeBtn", "Back takes you home."], ["[data-mode=heavy]", "Every mood and session writes its own songs, each with its own name. Party sessions and DJ Set include trance."], ["#myMixTile", "Built by You: tick genres, then play your blend."]],
     creatorPage: [["label[for=crFile]", "First, choose your video."], ["#crMark", "Play it and tap where the drop should hit."], [".g-chips", "Pick a genre."], ["#crMake", "Make your video, then download it."]]
   };
   let open = null;
