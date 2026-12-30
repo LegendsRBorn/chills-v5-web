@@ -516,6 +516,8 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
       <button class="genre-tile" data-mode="hindustani"><strong>North Indian Classical</strong><span>Sitar, shehnai, bansuri and tabla</span></button>
       <button class="genre-tile" data-mode="carnatic"><strong>South Indian Classical</strong><span>Veena, violin, flute and fast rhythms</span></button>
       <button class="genre-tile" data-mode="fusion"><strong>Fusion (Beta)</strong><span>Indian instruments playing with Western ones</span></button>
+      <button class="genre-tile" data-mode="serenade"><strong>Love Letters</strong><span>Love songs: warm piano, strings &amp; humming</span></button>
+      <button class="genre-tile" data-mode="bittersweet"><strong>Bittersweet</strong><span>Sad songs: slow chords, strings &amp; humming</span></button>
       <button class="genre-tile" data-mode="country"><strong>Country</strong><span>Acoustic arpeggios, shakers &amp; open grooves</span></button>
       <button class="genre-tile" data-mode="jazz"><strong>Jazz</strong><span>Swung grooves, warm voicings &amp; brushed hats</span></button>
       <button class="genre-tile" data-mode="lofi"><strong>Lo-Fi</strong><span>Tape pads, rain beds &amp; dusty drums</span></button>
@@ -712,6 +714,8 @@ const GENRE_NAMES = {
   mymix: "Built by You",
   foryou: "Your Sound",
   voicebeta: "Voice Beta",
+  serenade: "Love Letters",
+  bittersweet: "Bittersweet",
   edm: "EDM Festival",
   lift: "Hip-Hop & Trap",
   phonk: "Phonk",
@@ -735,6 +739,8 @@ const SYNTH_BY_MODE = {
   voicebeta: "voice",
   heartbreak: "piano",
   love: "piano",
+  serenade: "piano",
+  bittersweet: "piano",
   classical: "violin",
   raga: "bansuri",
   fusion: "sangam",
@@ -1755,7 +1761,7 @@ const GENRE_COLORS = {
   afro: ["#00c853", "#ffd600"], synthwave: ["#ff4ecd", "#00d4ff"], techno: ["#00f5a0", "#00b3ff"], trance: ["#00e5ff", "#8a2be2"], focus: ["#4facfe", "#43e97b"],
   rock: ["#ff512f", "#dd2476"], hardrock: ["#f83600", "#f9d423"], metal: ["#8e9eab", "#ff1744"], country: ["#f7971e", "#ffd200"],
   jazz: ["#f6a365", "#a18cd1"], lofi: ["#a18cd1", "#fbc2eb"], calm: ["#43cea2", "#4aa8ff"], nature: ["#56ab2f", "#a8e063"],
-  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], classical: ["#8a6d3b", "#2f3e6b"], raga: ["#c9710f", "#7a1f5c"], fusion: ["#ff8a00", "#7b2cff"], hindustani: ["#ff9933", "#dd2476"], carnatic: ["#00a86b", "#ffd200"], classicalfast: ["#b8860b", "#7b2cff"], ragafast: ["#ff5722", "#7a1f5c"]
+  spiritual: ["#fda085", "#c471f5"], voicebeta: ["#ff6fd8", "#3813c2"], heartbreak: ["#8e5572", "#4a5a8a"], love: ["#ff5c8a", "#ffb199"], serenade: ["#ff5c8a", "#ffb199"], bittersweet: ["#8e5572", "#4a5a8a"], classical: ["#8a6d3b", "#2f3e6b"], raga: ["#c9710f", "#7a1f5c"], fusion: ["#ff8a00", "#7b2cff"], hindustani: ["#ff9933", "#dd2476"], carnatic: ["#00a86b", "#ffd200"], classicalfast: ["#b8860b", "#7b2cff"], ragafast: ["#ff5722", "#7a1f5c"]
 };
 let analyser = null, bins = null, shownMode = "";
 (function draw() {
@@ -1808,7 +1814,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
 (() => {
   const video = $("crVideo"), result = $("crResult");
   let file = null, marks = [], seed = "", making = false, resultUrl = "";
-  $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love"].includes(g))
+  $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love", "serenade", "bittersweet"].includes(g))
     .map((g) => `<option value="${g}">${escHtml(GENRE_NAMES[g])}</option>`).join("")
     // film scoring: creators only, so it stays out of the player's genre lists
     + [["romance", "Romance"], ["motivational", "Motivational"], ["comedy", "Comedy"], ["suspense", "Suspense / Thriller"], ["horror", "Horror"], ["action", "Action"],
