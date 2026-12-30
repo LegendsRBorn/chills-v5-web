@@ -1814,7 +1814,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
 (() => {
   const video = $("crVideo"), result = $("crResult");
   let file = null, marks = [], seed = "", making = false, resultUrl = "";
-  $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love", "serenade", "bittersweet"].includes(g))
+  $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love"].includes(g))
     .map((g) => `<option value="${g}">${escHtml(GENRE_NAMES[g])}</option>`).join("")
     // film scoring: creators only, so it stays out of the player's genre lists
     + [["romance", "Romance"], ["motivational", "Motivational"], ["comedy", "Comedy"], ["suspense", "Suspense / Thriller"], ["horror", "Horror"], ["action", "Action"],
