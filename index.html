@@ -478,7 +478,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
     <label>3. Genre <select id="crGenre" class="new-col-input" style="width:100%"></select></label>
     <label><input type="radio" name="crSound" value="mute" checked> Replace the video’s sound</label>
     <label><input type="radio" name="crSound" value="keep"> Keep the voice and sound, music underneath</label>
-    <label id="crVoiceRow" hidden>Voice and video volume: <strong id="crVoiceText">100%</strong><input type="range" id="crVoice" min="0" max="150" step="5" value="100"></label>
+    <label id="crVoiceRow" hidden>Music replaces your sound: <strong id="crVoiceText">40%</strong><input type="range" id="crVoice" min="0" max="100" step="5" value="40"></label>
     <button class="drawer-btn primary" id="crMake" style="flex:none;width:100%" disabled>Make my video</button>
     <div id="crStatus" role="status"></div>
     <button class="drawer-btn" id="crAnother" hidden>&#128260; Try another track</button>
@@ -1811,7 +1811,8 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love"].includes(g))
     .map((g) => `<option value="${g}">${escHtml(GENRE_NAMES[g])}</option>`).join("")
     // film scoring: creators only, so it stays out of the player's genre lists
-    + [["romance", "Romantic scene"], ["action", "Action scene"], ["suspense", "Suspense"], ["comedy", "Comedy"]]
+    + [["romance", "Romance"], ["motivational", "Motivational"], ["comedy", "Comedy"], ["suspense", "Suspense / Thriller"], ["horror", "Horror"], ["action", "Action"],
+      ["drama", "Drama"], ["sad", "Sad"], ["scifi", "Sci-Fi"], ["fantasy", "Fantasy / Adventure"], ["jazz", "Jazz / Blues"]]
       .map(([id, label]) => `<option value="cine-${id}">${label}</option>`).join("");
   const cine = () => $("crGenre").value.startsWith("cine-");
   const show = () => {
@@ -1820,7 +1821,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
       <button class="mini-btn" data-i="${i}" aria-label="Remove">&times;</button></div>`).join("");
     $("crMark").disabled = !file;
     $("crMark").textContent = cine() ? "\u2605 The moment is here" : "\u2605 Drop here";
-    $("crMake").disabled = $("crAnother").disabled = !file || !marks.length || making;
+    $("crMake").disabled = $("crAnother").disabled = !file || making;
   };
   $("openCreatorBtn").onclick = () => { if (playing) $("go").click(); $("creatorPage").classList.add("open"); };
   $("crClose").onclick = () => { video.pause(); result.pause(); $("creatorPage").classList.remove("open"); };
@@ -1864,7 +1865,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
     making = true; show(); video.pause();
     $("crStatus").textContent = "Making your video… this can take a few minutes. Keep this page open.";
     const q = new URLSearchParams({ genre: $("crGenre").value, drops: marks.join(","), original: document.querySelector("input[name=crSound]:checked").value });
-    q.set("voice", $("crVoice").value);
+    q.set("voice", 100 - $("crVoice").value);
     if (seed) q.set("seed", seed); // same song unless another was asked for
     const sent = file;
     try {
