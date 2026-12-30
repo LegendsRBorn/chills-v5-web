@@ -461,8 +461,8 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
 #crGenre, #crGenre option { background-color: #1b1233; color: #fff; }
 .cr-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .cr-hidden:focus-visible + * , #crFile:focus-visible { outline: 2px solid #fff; }
-#creatorPage input[type="radio"], #crVoice { accent-color: #ff2d95; }
-#crVoice { width: 100%; touch-action: pan-x; }
+#creatorPage input[type="radio"], #creatorPage input[type="checkbox"], #crVoice, #crMoment, #crHold { accent-color: #ff2d95; }
+#crVoice, #crMoment, #crHold { width: 100%; touch-action: pan-x; }
 </style>
 <div class="made-page" id="creatorPage" style="touch-action:pan-y">
   <div class="made-inner" style="gap:12px">
@@ -478,7 +478,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
     <label>3. Genre <select id="crGenre" class="new-col-input" style="width:100%"></select></label>
     <label><input type="radio" name="crSound" value="mute" checked> Replace the video’s sound</label>
     <label><input type="radio" name="crSound" value="keep"> Keep the voice and sound, music underneath</label>
-    <label id="crVoiceRow" hidden>Music replaces your sound: <strong id="crVoiceText">40%</strong><input type="range" id="crVoice" min="0" max="100" step="5" value="40"></label>
+    <div id="crVoiceRow" hidden><p style="margin:0 0 8px">100% means only music: your video’s sound is muted.</p><label style="display:block">Music before the moment: <strong id="crVoiceText">50%</strong><input type="range" id="crVoice" min="0" max="100" step="5" value="50"></label><label style="display:block">Music during the moment: <strong id="crMomentText">100%</strong><input type="range" id="crMoment" min="0" max="100" step="5" value="100"></label><label style="display:block">The moment lasts: <strong id="crHoldText">5 s</strong><input type="range" id="crHold" min="1" max="30" step="1" value="5"></label><label style="display:block;margin-top:8px"><input type="checkbox" id="crBg"> Keep background sounds (no noise cleaning)</label><label style="display:block;margin-top:8px"><input type="checkbox" id="crMute"> Mute my video’s sound until the first moment</label></div>
     <button class="drawer-btn primary" id="crMake" style="flex:none;width:100%" disabled>Make my video</button>
     <div id="crStatus" role="status"></div>
     <button class="drawer-btn" id="crAnother" hidden>&#128260; Try another track</button>
@@ -1857,7 +1857,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
     }
     show();
   };
-  $("crVoice").oninput = () => { $("crVoiceText").textContent = `${$("crVoice").value}%`; };
+  for (const [id, unit] of [["crVoice", "%"], ["crMoment", "%"], ["crHold", " s"]]) $(id).oninput = () => { $(`${id}Text`).textContent = `${$(id).value}${unit}`; };
   document.querySelectorAll("input[name=crSound]").forEach((r) => { r.onchange = () => { $("crVoiceRow").hidden = r.value !== "keep"; }; });
   $("crGenre").onchange = () => { seed = ""; show(); };
   $("crAnother").onclick = () => { if (!making) { seed = ""; $("crMake").click(); } };
@@ -1865,7 +1865,11 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
     making = true; show(); video.pause();
     $("crStatus").textContent = "Making your video… this can take a few minutes. Keep this page open.";
     const q = new URLSearchParams({ genre: $("crGenre").value, drops: marks.join(","), original: document.querySelector("input[name=crSound]:checked").value });
-    q.set("voice", 100 - $("crVoice").value);
+    q.set("music", $("crVoice").value);
+    q.set("moment", $("crMoment").value);
+    q.set("hold", $("crHold").value);
+    if ($("crBg").checked) q.set("bg", "keep");
+    if ($("crMute").checked) q.set("mute", "1");
     if (seed) q.set("seed", seed); // same song unless another was asked for
     const sent = file;
     try {
