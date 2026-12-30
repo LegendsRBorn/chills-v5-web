@@ -882,7 +882,16 @@ async function nextSeed() {
     return (await res.json()).seedId;
   }
   if (selectedMode !== "mymix") {
-    const genre = resolveNextMode(null), seedId = makeSeedId(genre);
+    const genre = resolveNextMode(null);
+    let seedId = makeSeedId(genre);
+    const token = await window.getIdToken?.();
+    if (token) try { // the server picks a style you like; any failure keeps the random one
+      const picked = await fetch(API_BASE + "/api/taste/pick", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ genre }), signal: AbortSignal.timeout(4000)
+      });
+      if (picked.ok) seedId = (await picked.json()).seedId;
+    } catch {}
     const list = ACTIVITIES[selectedMode]?.genres;
     if (list) moodSteps.set(seedId, { mode: selectedMode, step: list.indexOf(genre) });
     return seedId;
