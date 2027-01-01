@@ -484,6 +484,11 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
     <button class="drawer-btn" id="crAnother" hidden>&#128260; Try another track</button>
     <video id="crResult" controls playsinline hidden style="width:100%;max-height:40vh;border-radius:14px"></video>
     <a id="crSave" class="drawer-btn" download="chills-video.mp4" hidden style="text-align:center;text-decoration:none">Download video</a>
+    <hr style="width:100%;opacity:.2">
+    <div><strong>Make me one like this</strong><p style="margin:4px 0">Choose a song, or one of your videos. We only use the sound, to measure its speed, key and energy, then delete it.</p></div>
+    <label><input type="checkbox" id="refOk"> I have the right to use this file</label>
+    <input type="file" id="refFile" accept="audio/*,video/*" disabled>
+    <div id="refOut" role="status"></div>
   </div>
 </div>
 
@@ -1623,6 +1628,54 @@ function addHistory(item) { // kept on this device, so it costs no database spac
 function addToQueue(item) { userQueue.push({ seedId: item.seedId, label: item.label }); showDjStatus("Added to queue", 1500); if (findView === "queue") renderFind(); }
 window.addHistory = addHistory;
 window.addToQueue = addToQueue;
+
+// "make me one like this": send a song to be measured, then offer tracks in the closest styles
+$("refOk").onchange = () => { $("refFile").disabled = !$("refOk").checked; };
+// take the sound out on this device as a small mono WAV, so a big video is never uploaded
+async function soundOnly(file) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const audio = await ctx.decodeAudioData(await file.arrayBuffer());
+    const rate = 11025, secs = Math.min(240, audio.duration);
+    const off = new OfflineAudioContext(1, Math.max(1, Math.floor(secs * rate)), rate);
+    const src = off.createBufferSource();
+    src.buffer = audio; src.connect(off.destination); src.start();
+    const x = (await off.startRendering()).getChannelData(0);
+    const view = new DataView(new ArrayBuffer(44 + x.length * 2));
+    const text = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+    text(0, "RIFF"); view.setUint32(4, 36 + x.length * 2, true); text(8, "WAVEfmt ");
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    text(36, "data"); view.setUint32(40, x.length * 2, true);
+    x.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+    return new Blob([view.buffer]);
+  } finally { ctx.close(); }
+}
+
+$("refFile").onchange = async () => {
+  const file = $("refFile").files[0], out = $("refOut");
+  if (!file) return;
+  if (file.size > 300 * 1024 * 1024) { out.textContent = "Please choose a file under 300 MB."; return; }
+  out.textContent = "Listening…";
+  try {
+    // if this browser can't open the file, send it as it is when it's small enough
+    const body = await soundOnly(file).catch(() => {
+      if (file.size > 15 * 1024 * 1024) throw new Error("Your browser couldn’t read the sound. Try a shorter clip.");
+      return file;
+    });
+    const res = await fetch(API_BASE + "/api/reference", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    out.innerHTML = `<p>About ${data.bpm} BPM, ${escHtml(data.key)}${data.drop === null ? "" : `, big lift at ${data.drop}s`}</p>` +
+      data.picks.map((p, i) => `<button class="drawer-btn" data-i="${i}" style="width:100%;margin-top:6px">▶ ${escHtml(p.style)} (${escHtml(p.genre)})</button>`).join("");
+    out.querySelectorAll("button").forEach((b) => b.onclick = () => {
+      const p = data.picks[+b.dataset.i];
+      $("crClose").click();
+      playNow({ seedId: p.seedId });
+    });
+  } catch (e) { out.textContent = e.message || "Something went wrong."; }
+  $("refFile").value = "";
+};
 
 function playNow(item) {
   playlistQueue = null; pendingSharedSeed = item.seedId;
