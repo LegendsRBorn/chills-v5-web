@@ -487,7 +487,8 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } /* room 
     <hr style="width:100%;opacity:.2">
     <div><strong>Make me one like this</strong><p style="margin:4px 0">Choose a song, or one of your videos. We only use the sound, to measure its speed, key and energy, then delete it.</p></div>
     <label><input type="checkbox" id="refOk"> I have the right to use this file</label>
-    <input type="file" id="refFile" accept="audio/*,video/*" disabled>
+    <label class="made-btn" id="refPick" for="refFile" style="opacity:.5"><div><strong>Choose a song or video</strong><span id="refName">Tick the box above first</span></div><i aria-hidden="true">+</i></label>
+    <input type="file" id="refFile" accept="audio/*,video/*" class="cr-hidden" disabled>
     <div id="refOut" role="status"></div>
   </div>
 </div>
@@ -1630,7 +1631,12 @@ window.addHistory = addHistory;
 window.addToQueue = addToQueue;
 
 // "make me one like this": send a song to be measured, then offer tracks in the closest styles
-$("refOk").onchange = () => { $("refFile").disabled = !$("refOk").checked; };
+$("refOk").onchange = () => {
+  const ok = $("refOk").checked;
+  $("refFile").disabled = !ok;
+  $("refPick").style.opacity = ok ? 1 : .5;
+  $("refName").textContent = ok ? "Nothing chosen yet" : "Tick the box above first";
+};
 // take the sound out on this device as a small mono WAV, so a big video is never uploaded
 async function soundOnly(file) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1655,6 +1661,7 @@ async function soundOnly(file) {
 $("refFile").onchange = async () => {
   const file = $("refFile").files[0], out = $("refOut");
   if (!file) return;
+  $("refName").textContent = file.name;
   if (file.size > 300 * 1024 * 1024) { out.textContent = "Please choose a file under 300 MB."; return; }
   out.textContent = "Listening…";
   try {
@@ -1666,9 +1673,29 @@ $("refFile").onchange = async () => {
     const res = await fetch(API_BASE + "/api/reference", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
-    out.innerHTML = `<p>About ${data.bpm} BPM, ${escHtml(data.key)}${data.drop === null ? "" : `, big lift at ${data.drop}s`}</p>` +
-      data.picks.map((p, i) => `<button class="drawer-btn" data-i="${i}" style="width:100%;margin-top:6px">▶ ${escHtml(p.style)} (${escHtml(p.genre)})</button>`).join("");
-    out.querySelectorAll("button").forEach((b) => b.onclick = () => {
+    const lengths = `<label style="display:block">MP3 length <select id="refLen" class="new-col-input" style="width:100%;background:#1b1233;color:#fff">
+      <option value="same">Same as my file (${data.seconds}s)</option><option value="0">Full track</option><option value="own">My own length</option></select></label>
+      <input type="number" id="refSecs" class="new-col-input" min="10" max="480" placeholder="Seconds, 10 to 480" style="width:100%" hidden>`;
+    out.innerHTML = `${lengths}<p>About ${data.bpm} BPM, ${escHtml(data.key)}${data.drop === null ? "" : `, big lift at ${data.drop}s`}</p>` +
+      data.picks.map((p, i) => `<div style="display:flex;gap:6px;margin-top:6px"><button class="drawer-btn" data-i="${i}" style="flex:1">▶ ${escHtml(p.style)} (${escHtml(p.genre)})</button><button class="drawer-btn" data-mp3="${i}" style="flex:none">⤓ MP3</button></div>`).join("") + `<p id="refState"></p>`;
+    $("refLen").onchange = () => { $("refSecs").hidden = $("refLen").value !== "own"; };
+    out.querySelectorAll("[data-mp3]").forEach((b) => b.onclick = async () => {
+      const p = data.picks[+b.dataset.mp3], choice = $("refLen").value, state = $("refState");
+      const seconds = choice === "same" ? Math.max(10, data.seconds) : choice === "own" ? Number($("refSecs").value) : 0;
+      if (choice === "own" && !(seconds >= 10 && seconds <= 480)) { state.textContent = "Type a length from 10 to 480 seconds."; return; }
+      state.textContent = "Making your MP3. This can take a few minutes, so keep this page open.";
+      out.querySelectorAll("[data-mp3]").forEach((x) => x.disabled = true);
+      try {
+        const got = await fetch(API_BASE + "/api/reference/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seedId: p.seedId, seconds }) });
+        if (!got.ok) throw new Error((await got.json()).error);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(await got.blob()); a.download = `${p.style}.mp3`; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        state.textContent = "Your MP3 is downloading.";
+      } catch (e) { state.textContent = e.message || "Couldn’t make the MP3."; }
+      out.querySelectorAll("[data-mp3]").forEach((x) => x.disabled = false);
+    });
+    out.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
       const p = data.picks[+b.dataset.i];
       $("crClose").click();
       playNow({ seedId: p.seedId });
