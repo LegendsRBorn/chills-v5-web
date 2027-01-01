@@ -1677,7 +1677,7 @@ $("refFile").onchange = async () => {
       <option value="same">Same as my file (${data.seconds}s)</option><option value="0">Full track</option><option value="own">My own length</option></select></label>
       <input type="number" id="refSecs" class="new-col-input" min="10" max="480" placeholder="Seconds, 10 to 480" style="width:100%" hidden>`;
     out.innerHTML = `${lengths}<p>About ${data.bpm} BPM, ${escHtml(data.key)}${data.drop === null ? "" : `, big lift at ${data.drop}s`}</p>` +
-      data.picks.map((p, i) => `<div style="display:flex;gap:6px;margin-top:6px"><button class="drawer-btn" data-i="${i}" style="flex:1">▶ ${escHtml(p.style)} (${escHtml(p.genre)})</button><button class="drawer-btn" data-mp3="${i}" style="flex:none">⤓ MP3</button></div>`).join("") + `<p id="refState"></p>`;
+      data.picks.map((p, i) => `<div style="display:flex;gap:6px;margin-top:6px"><button class="drawer-btn" data-i="${i}" style="flex:1">▶ ${escHtml(p.style)} (${escHtml(p.genre)})</button><button class="drawer-btn" data-video="${i}" style="flex:none">🎬 For video</button><button class="drawer-btn" data-mp3="${i}" style="flex:none">⤓ MP3</button></div>`).join("") + `<p id="refState"></p>`;
     $("refLen").onchange = () => { $("refSecs").hidden = $("refLen").value !== "own"; };
     out.querySelectorAll("[data-mp3]").forEach((b) => b.onclick = async () => {
       const p = data.picks[+b.dataset.mp3], choice = $("refLen").value, state = $("refState");
@@ -1695,6 +1695,7 @@ $("refFile").onchange = async () => {
       } catch (e) { state.textContent = e.message || "Couldn’t make the MP3."; }
       out.querySelectorAll("[data-mp3]").forEach((x) => x.disabled = false);
     });
+    out.querySelectorAll("[data-video]").forEach((b) => b.onclick = () => useForVideo(data.picks[+b.dataset.video]));
     out.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
       const p = data.picks[+b.dataset.i];
       $("crClose").click();
@@ -1703,6 +1704,9 @@ $("refFile").onchange = async () => {
   } catch (e) { out.textContent = e.message || "Something went wrong."; }
   $("refFile").value = "";
 };
+
+// set by the creator section below
+let useForVideo = () => {};
 
 function playNow(item) {
   playlistQueue = null; pendingSharedSeed = item.seedId;
@@ -1902,7 +1906,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
 // ---- For creators: mark moments on a video and get it back with drops there ----
 (() => {
   const video = $("crVideo"), result = $("crResult");
-  let file = null, marks = [], seed = "", making = false, resultUrl = "";
+  let file = null, marks = [], seed = "", refSeed = "", making = false, resultUrl = "";
   $("crGenre").innerHTML = Object.keys(SYNTH_BY_MODE).filter((g) => !["voicebeta", "heartbreak", "love"].includes(g))
     .map((g) => `<option value="${g}">${escHtml(GENRE_NAMES[g])}</option>`).join("")
     // film scoring: creators only, so it stays out of the player's genre lists
@@ -1924,7 +1928,7 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   $("crFile").onchange = (e) => {
     file = e.target.files[0] || null;
     $("crName").textContent = file ? file.name : "Nothing chosen yet";
-    marks = []; seed = "";
+    marks = []; seed = refSeed; // keep a pick made before the video was chosen
     result.hidden = $("crSave").hidden = $("crAnother").hidden = true;
     $("crStatus").textContent = "";
     if (video.src) URL.revokeObjectURL(video.src);
@@ -1954,8 +1958,17 @@ $("signOutBtn").onclick = () => window.fb && window.fb.signOutUser();
   };
   for (const [id, unit] of [["crVoice", "%"], ["crMoment", "%"], ["crHold", " s"]]) $(id).oninput = () => { $(`${id}Text`).textContent = `${$(id).value}${unit}`; };
   document.querySelectorAll("input[name=crSound]").forEach((r) => { r.onchange = () => { $("crVoiceRow").hidden = r.value !== "keep"; }; });
-  $("crGenre").onchange = () => { seed = ""; show(); };
-  $("crAnother").onclick = () => { if (!making) { seed = ""; $("crMake").click(); } };
+  $("crGenre").onchange = () => { seed = refSeed = ""; show(); };
+  $("crAnother").onclick = () => { if (!making) { seed = refSeed = ""; $("crMake").click(); } };
+  useForVideo = (p) => {
+    if (making) { $("refState").textContent = "Wait for the current video to finish."; return; }
+    $("crGenre").value = p.genre;
+    if ($("crGenre").value !== p.genre) { $("refState").textContent = "That genre can’t be used for videos."; return; }
+    seed = refSeed = p.seedId;
+    show();
+    $("refState").textContent = `${p.style} is set for your video. ${file ? "Tap Make my video." : "Now choose your video."}`;
+    $("crGenre").scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   $("crMake").onclick = async () => {
     making = true; show(); video.pause();
     $("crStatus").textContent = "Making your video… this can take a few minutes. Keep this page open.";
